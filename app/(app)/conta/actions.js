@@ -1,0 +1,225 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { requireUser, SESSION_COOKIE } from "@/lib/auth";
+import { canAccessCompany, COMPANY_COOKIE, getActiveCompany } from "@/lib/company";
+import { get, run } from "@/lib/db";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import { newRecoveryCode, normalizeRecoveryCode } from "@/lib/recovery";
+import { canManageCompany } from "@/lib/roles";
+
+const MAX_LOGO_BYTES = 2_000_000;
+const LOGO_TYPES = new Set(["image/jpeg", "image/png"]);
+const COOKIE_AGE = 60 * 60 * 24 * 365;
+
+function parseId(value) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : 0;
+}
+
+// Vale para a empresa própria e para a empresa em que a pessoa foi convidada.
+async function ownCompany(userId, id) {
+  if (!id) return null;
+  return canAccessCompany(userId, id);
+}
+
+async function chooseCompany(id) {
+  (await cookies()).set(COMPANY_COOKIE, String(id), {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: COOKIE_AGE,
+    secure: process.env.NODE_ENV === "production",
+  });
+}
+
+export async function changePassword(formData) {
+  const user = await requireUser();
+
+  const current = String(formData.get("current") ?? "");
+  const next = String(formData.get("next") ?? "");
+
+  if (next.length < 8) redirect("/conta?erro=curta");
+
+  const stored = await get("SELECT password_hash FROM users WHERE id = ?", [user.id]);
+  if (!stored || !(await verifyPassword(current, stored.password_hash))) {
+    redirect("/conta?erro=atual");
+  }
+
+  await run("UPDATE users SET password_hash = ? WHERE id = ?", [
+    await hashPassword(next),
+    user.id,
+  ]);
+
+  // Encerra as outras sessões desta conta e mantém a atual.
+  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
+  await run("DELETE FROM sessions WHERE user_id = ? AND token <> ?", [user.id, token]);
+
+  redirect("/conta?ok=senha");
+}
+
+// Cria um código novo. O antigo deixa de valer. O código aparece uma vez só.
+export async function createRecoveryCode() {
+  const user = await requireUser();
+  const code = newRecoveryCode();
+
+  await run(
+    "UPDATE users SET recovery_hash = ?, recovery_created_at = datetime('now') WHERE id = ?",
+    [await hashPassword(normalizeRecoveryCode(code)), user.id],
+  );
+
+  revalidatePath("/conta");
+  return { ok: true, code };
+}
+
+// Guarda o nome da empresa escolhida.
+export async function saveCompany(formData) {
+  const user = await requireUser();
+  const id = parseId(formData.get("id"));
+  const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+
+  if (!(await ownCompany(user.id, id))) redirect("/conta?erro=empresa");
+  if (!(await canManageCompany(user.id, id))) redirect("/conta?erro=dono");
+
+  await run("UPDATE companies SET name = ?, updated_at = datetime('now') WHERE id = ?", [name, id]);
+
+  revalidatePath("/conta");
+  redirect("/conta?ok=empresa");
+}
+
+// Tira a empresa da lista sem apagar nada. Ela pode voltar depois.
+export async function archiveCompany(formData) {
+  const user = await requireUser();
+  const id = parseId(formData.get("id"));
+
+  const company = await get("SELECT id, user_id FROM companies WHERE id = ? AND archived_at IS NULL", [
+    id,
+  ]);
+  if (!company || company.user_id !== user.id) redirect("/conta?erro=empresa");
+
+  // Pelo menos uma empresa ativa fica sempre.
+  const rest = await get(
+    "SELECT COUNT(*) AS n FROM companies WHERE user_id = ? AND archived_at IS NULL AND id <> ?",
+    [user.id, id],
+  );
+  if (!rest?.n) redirect("/conta?erro=ultima");
+
+  await run("UPDATE companies SET archived_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", [
+    id,
+  ]);
+  (await cookies()).delete(COMPANY_COOKIE);
+
+  revalidatePath("/conta");
+  revalidatePath("/pedidos");
+  redirect("/conta?ok=arquivada");
+}
+
+// Devolve a empresa arquivada para a lista.
+export async function restoreCompany(formData) {
+  const user = await requireUser();
+  const id = parseId(formData.get("id"));
+
+  const company = await get(
+    "SELECT id, user_id FROM companies WHERE id = ? AND archived_at IS NOT NULL",
+    [id],
+  );
+  if (!company || company.user_id !== user.id) redirect("/conta?erro=empresa");
+
+  await run(
+    "UPDATE companies SET archived_at = NULL, updated_at = datetime('now') WHERE id = ?",
+    [id],
+  );
+
+  revalidatePath("/conta");
+  revalidatePath("/pedidos");
+  redirect("/conta?ok=restaurada");
+}
+
+// Cria outra empresa e já passa a usá-la.
+export async function addCompany(formData) {
+  const user = await requireUser();
+  // O vendedor não cria empresa: quem manda no perfil é o dono.
+  const current = await getActiveCompany(user.id);
+  if (current && !(await canManageCompany(user.id, current.id))) {
+    redirect("/conta?erro=dono");
+  }
+  const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+
+  if (!name) redirect("/conta?erro=empresa");
+
+  const result = await run("INSERT INTO companies (user_id, name) VALUES (?, ?)", [user.id, name]);
+  await chooseCompany(Number(result.meta.last_row_id));
+
+  revalidatePath("/conta");
+  redirect("/conta?ok=empresa");
+}
+
+// Troca o perfil ativo.
+export async function setActiveCompany(formData) {
+  const user = await requireUser();
+  const id = parseId(formData.get("id"));
+
+  if (!(await ownCompany(user.id, id))) redirect("/pedidos");
+
+  await chooseCompany(id);
+  revalidatePath("/pedidos");
+  revalidatePath("/catalogo");
+  revalidatePath("/clientes");
+  redirect("/pedidos");
+}
+
+// Guarda a logo da empresa escolhida.
+export async function saveCompanyLogo(formData) {
+  const user = await requireUser();
+  const id = parseId(formData.get("id"));
+
+  if (!(await ownCompany(user.id, id))) {
+    return { ok: false, error: "Empresa não encontrada." };
+  }
+
+  if (!(await canManageCompany(user.id, id))) {
+    return { ok: false, error: "Só o dono da empresa pode trocar a logo." };
+  }
+
+  const file = formData.get("logo");
+  if (!file || typeof file === "string" || file.size === 0) {
+    return { ok: false, error: "Escolha uma imagem." };
+  }
+  if (!LOGO_TYPES.has(file.type)) {
+    return { ok: false, error: "Use uma imagem JPG ou PNG." };
+  }
+  if (file.size > MAX_LOGO_BYTES) {
+    return { ok: false, error: "A imagem é muito grande. Use até 2 MB." };
+  }
+
+  const bytes = await file.arrayBuffer();
+
+  await run("UPDATE companies SET mime = ?, logo = ?, updated_at = datetime('now') WHERE id = ?", [
+    file.type,
+    bytes,
+    id,
+  ]);
+
+  revalidatePath("/conta");
+  return { ok: true };
+}
+
+export async function removeCompanyLogo(formData) {
+  const user = await requireUser();
+  const id = parseId(formData.get("id"));
+
+  if (!(await ownCompany(user.id, id))) return { ok: false, error: "Empresa não encontrada." };
+  if (!(await canManageCompany(user.id, id))) {
+    return { ok: false, error: "Só o dono da empresa pode tirar a logo." };
+  }
+
+  await run(
+    "UPDATE companies SET logo = NULL, mime = NULL, updated_at = datetime('now') WHERE id = ?",
+    [id],
+  );
+
+  revalidatePath("/conta");
+  return { ok: true };
+}

@@ -1,0 +1,71 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { requireCompany } from "@/lib/company";
+import { all, get } from "@/lib/db";
+import { orderNumber } from "@/lib/format";
+import NewOrderForm from "../../novo/new-order-form";
+
+export const metadata = { title: "Editar pedido — Gumô Flow" };
+
+export default async function EditOrderPage({ params }) {
+  const { id } = await params;
+  const orderId = Number(id);
+  if (!Number.isInteger(orderId)) notFound();
+
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+
+  const order = await get(
+    "SELECT id, number, client_id, status FROM orders WHERE id = ? AND company_id = ?",
+    [orderId, company.id],
+  );
+  if (!order) notFound();
+  // O pedido muda até a aprovação. Em "Separação" o estoque já saiu.
+  if (!["orcamento", "aprovado"].includes(order.status)) redirect(`/pedidos/${orderId}`);
+
+  // Cliente desativado continua na lista se já é o cliente deste orçamento.
+  const clients = await all(
+    "SELECT id, name FROM clients WHERE company_id = ? AND (active = 1 OR id = ?) ORDER BY name",
+    [company.id, order.client_id],
+  );
+  const products = await all(
+    `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.image_url,
+            EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id) AS has_image
+       FROM products p
+      WHERE p.company_id = ?
+        AND (p.active = 1 OR p.id IN (SELECT product_id FROM order_items WHERE order_id = ?))
+      ORDER BY p.name`,
+    [company.id, orderId],
+  );
+  const items = await all(
+    `SELECT i.product_id AS id, i.quantity, i.description AS name, i.unit,
+            i.unit_price_cents AS price_cents, COALESCE(p.code, '') AS code,
+            COALESCE(p.stock, 0) AS stock, p.image_url,
+            EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = i.product_id) AS has_image
+       FROM order_items i
+       LEFT JOIN products p ON p.id = i.product_id
+      WHERE i.order_id = ? AND i.product_id IS NOT NULL
+      ORDER BY i.id`,
+    [orderId],
+  );
+
+  return (
+    <>
+      <Link href={`/pedidos/${orderId}`} className="back">
+        ← Pedido #{orderNumber(order.number)}
+      </Link>
+      <div className="page-head">
+        <div>
+          <h1>Editar {order.status === "orcamento" ? "orçamento" : "pedido"} #{orderNumber(order.number)}</h1>
+          <p className="muted">Mude o cliente, as quantidades ou os itens. O número do pedido não muda.</p>
+        </div>
+      </div>
+      <NewOrderForm
+        clients={clients}
+        products={products}
+        order={{ id: order.id, clientId: order.client_id, items }}
+      />
+    </>
+  );
+}

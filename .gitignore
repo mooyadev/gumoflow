@@ -1,0 +1,7 @@
+node_modules
+.next
+data
+*.log
+/freebuff-sites-build/
+/.open-next/
+/.wrangler/

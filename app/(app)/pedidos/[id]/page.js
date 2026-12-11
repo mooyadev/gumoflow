@@ -1,0 +1,298 @@
+import Link from "next/link";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { requireCompany } from "@/lib/company";
+import { all, get } from "@/lib/db";
+import { brl, formatDate, formatDateTime, orderNumber } from "@/lib/format";
+import { photoUrl } from "@/lib/photo";
+import { nextStatus, STATUS } from "@/lib/status";
+import CopyLink from "../../usuarios/copy-link";
+import { changeStatus, createShareLink, duplicateOrder } from "../actions";
+
+export const metadata = { title: "Pedido — Gumô Flow" };
+
+export default async function OrderPage({ params, searchParams }) {
+  const { id } = await params;
+  const { erro, ok } = await searchParams;
+  const orderId = Number(id);
+  if (!Number.isInteger(orderId)) notFound();
+
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+
+  const order = await get(
+    `SELECT o.*, c.name AS client_name, c.phone AS client_phone,
+            c.document AS client_document, c.address AS client_address
+       FROM orders o
+       JOIN clients c ON c.id = o.client_id
+      WHERE o.id = ? AND o.company_id = ?`,
+    [orderId, company.id],
+  );
+
+  if (!order) notFound();
+
+  const items = await all(
+    `SELECT i.*, p.image_url,
+            EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = i.product_id) AS has_image
+       FROM order_items i
+       LEFT JOIN products p ON p.id = i.product_id
+      WHERE i.order_id = ?
+      ORDER BY i.id`,
+    [orderId],
+  );
+  const movements = await all(
+    `SELECT m.id, m.delta, m.reason, m.created_at, p.name AS product, u.name AS author
+       FROM stock_movements m
+       JOIN products p ON p.id = m.product_id
+       LEFT JOIN users u ON u.id = m.created_by
+      WHERE m.order_id = ?
+      ORDER BY m.id DESC`,
+    [orderId],
+  );
+
+  const next = nextStatus(order.status);
+  const status = STATUS[order.status];
+  const canCancel = !["entregue", "cancelado"].includes(order.status);
+  const canEdit = ["orcamento", "aprovado"].includes(order.status);
+
+  // Link público para o cliente abrir o PDF sem login.
+  const sharePath = order.share_token ? `/p/${order.share_token}/pdf` : null;
+  const requestHeaders = await headers();
+  const proto = requestHeaders.get("x-forwarded-proto") ?? "https";
+  const origin = `${proto}://${requestHeaders.get("host") ?? ""}`;
+  const shareUrl = sharePath ? `${origin}${sharePath}` : "";
+  const whatsappText = encodeURIComponent(
+    `Olá, ${order.client_name}! Segue o ${
+      order.status === "orcamento" ? "orçamento" : "pedido"
+    } nº ${orderNumber(order.number)}: ${shareUrl} Total: ${brl(order.total_cents)}`,
+  );
+
+  return (
+    <>
+      <Link href="/pedidos" className="back">
+        ← Pedidos
+      </Link>
+
+      <div className="page-head">
+        <div>
+          <div className="title-row">
+            <h1>Pedido #{orderNumber(order.number)}</h1>
+            <span className={`badge ${status.cls}`}>{status.label}</span>
+          </div>
+          <p className="muted">
+            {order.client_name} · criado em {formatDateTime(order.created_at)}
+          </p>
+        </div>
+
+        <div className="actions">
+          {canEdit && (
+            <Link href={`/pedidos/${order.id}/editar`} className="btn btn-primary">
+              {order.status === "orcamento" ? "Editar orçamento" : "Editar pedido"}
+            </Link>
+          )}
+          <form action={duplicateOrder}>
+            <input type="hidden" name="id" value={order.id} />
+            <button type="submit" className="btn">
+              Duplicar
+            </button>
+          </form>
+          <a
+            className="btn"
+            href={`/pedidos/${order.id}/pdf?modelo=orcamento`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            PDF do orçamento
+          </a>
+          <a
+            className="btn"
+            href={`/pedidos/${order.id}/pdf?modelo=pedido`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            PDF do pedido
+          </a>
+        </div>
+      </div>
+
+      {erro === "estoque" && (
+        <p className="alert">
+          Estoque insuficiente para separar este pedido. Ajuste o estoque no catálogo.
+        </p>
+      )}
+
+      {ok === "link" && (
+        <p className="ok">Link criado. O cliente abre o PDF sem entrar no sistema.</p>
+      )}
+
+      <div className="order-grid">
+        <section className="card">
+          <h2>Itens</h2>
+
+          <div className="table-wrap only-desktop">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Produto</th>
+                  <th className="right">Qtd</th>
+                  <th className="right">Unitário</th>
+                  <th className="right">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => {
+                  const src = photoUrl({ ...item, id: item.product_id });
+                  return (
+                  <tr key={item.id}>
+                    <td>
+                      <span className="item-cell">
+                        {src ? (
+                          <img className="thumb" src={src} alt="" loading="lazy" />
+                        ) : (
+                          <span className="thumb blank" aria-hidden="true" />
+                        )}
+                        {item.description}
+                      </span>
+                    </td>
+                    <td className="right">
+                      {item.quantity} {item.unit}
+                    </td>
+                    <td className="right muted">{brl(item.unit_price_cents)}</td>
+                    <td className="right strong">{brl(item.unit_price_cents * item.quantity)}</td>
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="items only-mobile">
+            {items.map((item) => {
+              const src = photoUrl({ ...item, id: item.product_id });
+              return (
+              <div key={item.id} className="item">
+                {src ? (
+                  <img className="thumb item-thumb" src={src} alt="" loading="lazy" />
+                ) : (
+                  <span className="thumb item-thumb blank" aria-hidden="true" />
+                )}
+                <div className="item-main">
+                  <strong>{item.description}</strong>
+                  <span className="muted small">
+                    {item.quantity} {item.unit} × {brl(item.unit_price_cents)}
+                  </span>
+                </div>
+                <div className="item-total">{brl(item.unit_price_cents * item.quantity)}</div>
+              </div>
+              );
+            })}
+          </div>
+
+          <div className="total-row">
+            <span>Total</span>
+            <strong>{brl(order.total_cents)}</strong>
+          </div>
+        </section>
+
+        <aside className="card">
+          <h2>Cliente</h2>
+          <div className="stack-tight">
+            <strong>{order.client_name}</strong>
+            {order.client_document && <span className="muted small">CNPJ/CPF: {order.client_document}</span>}
+            {order.client_phone && <span className="muted small">Telefone: {order.client_phone}</span>}
+            {order.client_address && <span className="muted small">{order.client_address}</span>}
+          </div>
+
+          <h2 className="mt">Situação</h2>
+
+          {next ? (
+            <form action={changeStatus} className="stack">
+              <input type="hidden" name="orderId" value={order.id} />
+              <input type="hidden" name="status" value={next} />
+              <button type="submit" className="btn btn-primary btn-block">
+                Marcar como {STATUS[next].label}
+              </button>
+              {next === "separacao" && (
+                <p className="muted small">A baixa de estoque acontece nesta etapa.</p>
+              )}
+            </form>
+          ) : (
+            <p className="muted small">Este pedido não tem próxima etapa.</p>
+          )}
+
+          {canCancel && (
+            <form action={changeStatus}>
+              <input type="hidden" name="orderId" value={order.id} />
+              <input type="hidden" name="status" value="cancelado" />
+              <button type="submit" className="btn btn-ghost btn-block">
+                Cancelar pedido
+              </button>
+            </form>
+          )}
+
+          <h2 className="mt">Enviar ao cliente</h2>
+          {sharePath ? (
+            <div className="stack">
+              <CopyLink path={sharePath} />
+              <a
+                className="btn btn-primary btn-block"
+                href={`https://wa.me/?text=${whatsappText}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Enviar no WhatsApp
+              </a>
+              <p className="muted small">
+                Quem tem o link abre o PDF sem login. Para desligar o link, crie outro pedido ou
+                peça a troca no suporte.
+              </p>
+            </div>
+          ) : (
+            <form action={createShareLink} className="stack">
+              <input type="hidden" name="id" value={order.id} />
+              <p className="muted small">
+                Cria um link do PDF para mandar no WhatsApp. Só quem receber o link abre o arquivo.
+              </p>
+              <button type="submit" className="btn btn-primary btn-block">
+                Criar link para WhatsApp
+              </button>
+            </form>
+          )}
+        </aside>
+      </div>
+
+      {movements.length > 0 && (
+        <section className="card mt">
+          <h2>Movimentos de estoque deste pedido</h2>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Produto</th>
+                  <th>Motivo</th>
+                  <th>Por</th>
+                  <th className="right">Quantidade</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movements.map((movement) => (
+                  <tr key={movement.id}>
+                    <td className="muted">{formatDate(movement.created_at)}</td>
+                    <td>{movement.product}</td>
+                    <td className="muted">{movement.reason}</td>
+                    <td className="muted">{movement.author ?? "—"}</td>
+                    <td className={`right strong ${movement.delta > 0 ? "positive" : "negative"}`}>
+                      {movement.delta > 0 ? `+${movement.delta}` : movement.delta}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

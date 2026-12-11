@@ -1,0 +1,217 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { requireCompany } from "@/lib/company";
+import { get, getDB, run } from "@/lib/db";
+import { canManageCompany } from "@/lib/roles";
+import { stockStatements } from "@/lib/stock";
+
+const text = (value) => String(value ?? "").trim();
+
+function parseMoney(input) {
+  const raw = String(input ?? "")
+    .trim()
+    .replace(/[^\d.,-]/g, "");
+  if (!raw) return 0;
+  const normalized = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
+  const value = Number(normalized);
+  return Number.isFinite(value) ? Math.round(value * 100) : 0;
+}
+
+function parseInteger(input, fallback = 0) {
+  const digits = String(input ?? "").replace(/[^\d-]/g, "");
+  const value = Number(digits);
+  return Number.isInteger(value) ? value : fallback;
+}
+
+export async function createProduct(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  // Preço e catálogo são do dono da empresa. O vendedor só monta pedido.
+  if (!(await canManageCompany(user.id, company.id))) redirect("/catalogo?erro=dono");
+
+  const name = text(formData.get("name"));
+  const code = text(formData.get("code")).toUpperCase();
+
+  if (!name || !code) redirect("/catalogo?erro=dados");
+  if (await get("SELECT id FROM products WHERE code = ? AND company_id = ?", [code, company.id])) {
+    redirect("/catalogo?erro=codigo");
+  }
+
+  const price = parseMoney(formData.get("price"));
+  const stock = Math.max(0, parseInteger(formData.get("stock")));
+  const minStock = Math.max(0, parseInteger(formData.get("min_stock")));
+
+  const db = await getDB();
+  const statements = [
+    db
+      .prepare(
+        `INSERT INTO products (company_id, name, code, category, unit, price_cents, stock, min_stock, active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      )
+      .bind(
+        company.id,
+        name,
+        code,
+        text(formData.get("category")) || "Geral",
+        text(formData.get("unit")) || "un",
+        price,
+        stock,
+        minStock,
+      ),
+  ];
+
+  if (stock > 0) {
+    statements.push(
+      db
+        .prepare(
+          "INSERT INTO stock_movements (product_id, delta, reason, created_by) VALUES ((SELECT id FROM products WHERE code = ? AND company_id = ?), ?, 'Entrada inicial', ?)",
+        )
+        .bind(code, company.id, stock, user.id),
+    );
+  }
+
+  await db.batch(statements);
+  revalidatePath("/catalogo");
+  redirect("/catalogo?ok=produto");
+}
+
+export async function updateProduct(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  if (!(await canManageCompany(user.id, company.id))) redirect("/catalogo?erro=dono");
+
+  const id = parseInteger(formData.get("id"));
+  const product = await get("SELECT id FROM products WHERE id = ? AND company_id = ?", [id, company.id]);
+  if (!product) redirect("/catalogo?erro=dados");
+
+  const name = text(formData.get("name"));
+  const code = text(formData.get("code")).toUpperCase();
+  if (!name || !code) redirect("/catalogo?erro=dados");
+
+  if (
+    await get("SELECT id FROM products WHERE code = ? AND company_id = ? AND id <> ?", [
+      code,
+      company.id,
+      id,
+    ])
+  ) {
+    redirect("/catalogo?erro=codigo");
+  }
+
+  await run(
+    `UPDATE products
+        SET name = ?, code = ?, category = ?, unit = ?, price_cents = ?, min_stock = ?, active = ?
+      WHERE id = ?`,
+    [
+      name,
+      code,
+      text(formData.get("category")) || "Geral",
+      text(formData.get("unit")) || "un",
+      parseMoney(formData.get("price")),
+      Math.max(0, parseInteger(formData.get("min_stock"))),
+      formData.get("active") === "1" ? 1 : 0,
+      id,
+    ],
+  );
+
+  revalidatePath("/catalogo");
+  redirect("/catalogo?ok=salvo");
+}
+
+const MAX_PHOTO_BYTES = 2_000_000;
+const PHOTO_TYPES = new Set(["image/jpeg", "image/png"]);
+
+export async function saveProductPhoto(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  if (!(await canManageCompany(user.id, company.id))) {
+    return { ok: false, error: "Só o dono da empresa pode mudar o catálogo." };
+  }
+
+  const id = parseInteger(formData.get("id"));
+  if (!(await get("SELECT id FROM products WHERE id = ? AND company_id = ?", [id, company.id]))) {
+    return { ok: false, error: "Produto não encontrado." };
+  }
+
+  const file = formData.get("photo");
+  if (!file || typeof file === "string" || file.size === 0) {
+    return { ok: false, error: "Escolha uma imagem." };
+  }
+  if (!PHOTO_TYPES.has(file.type)) {
+    return { ok: false, error: "Use uma imagem JPG ou PNG." };
+  }
+  if (file.size > MAX_PHOTO_BYTES) {
+    return { ok: false, error: "A imagem é muito grande. Use até 2 MB." };
+  }
+
+  const bytes = await file.arrayBuffer();
+
+  await run(
+    `INSERT INTO product_images (product_id, mime, bytes, updated_at)
+     VALUES (?, ?, ?, datetime('now'))
+     ON CONFLICT(product_id) DO UPDATE SET
+       mime = excluded.mime, bytes = excluded.bytes, updated_at = datetime('now')`,
+    [id, file.type, bytes],
+  );
+
+  revalidatePath("/catalogo");
+  revalidatePath("/pedidos");
+  revalidatePath("/pedidos/novo");
+  return { ok: true };
+}
+
+export async function removeProductPhoto(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  if (!(await canManageCompany(user.id, company.id))) {
+    return { ok: false, error: "Só o dono da empresa pode mudar o catálogo." };
+  }
+
+  const id = parseInteger(formData.get("id"));
+  if (!(await get("SELECT id FROM products WHERE id = ? AND company_id = ?", [id, company.id]))) {
+    return { ok: false, error: "Produto não encontrado." };
+  }
+
+  const db = await getDB();
+  await db.batch([
+    db.prepare("DELETE FROM product_images WHERE product_id = ?").bind(id),
+    db.prepare("UPDATE products SET image_url = NULL WHERE id = ?").bind(id),
+  ]);
+
+  revalidatePath("/catalogo");
+  revalidatePath("/pedidos");
+  revalidatePath("/pedidos/novo");
+  return { ok: true };
+}
+
+export async function adjustStock(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  if (!(await canManageCompany(user.id, company.id))) redirect("/catalogo?erro=dono");
+
+  const id = parseInteger(formData.get("id"));
+  const delta = parseInteger(formData.get("delta"));
+  const product = await get("SELECT id, stock FROM products WHERE id = ? AND company_id = ?", [
+    id,
+    company.id,
+  ]);
+
+  if (!product || delta === 0) redirect("/catalogo?erro=ajuste");
+  if (product.stock + delta < 0) redirect("/catalogo?erro=negativo");
+
+  const db = await getDB();
+  const statements = stockStatements({
+    productId: id,
+    delta,
+    reason: text(formData.get("reason")) || "Ajuste manual",
+    userId: user.id,
+  }).map((statement) => db.prepare(statement.sql).bind(...statement.params));
+
+  await db.batch(statements);
+
+  revalidatePath("/catalogo");
+  redirect("/catalogo?ok=estoque");
+}
