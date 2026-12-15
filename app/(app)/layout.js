@@ -29,11 +29,13 @@ export default async function AppLayout({ children }) {
     <div className="app">
       <aside className="sidebar">
         <Link href="/pedidos" className="brand">
-          <img src="/brand/gumo-simbolo-flow.svg" alt="" className="logo" width={38} height={38} />
-          <span className="brand-text">
-            <strong className="brand-name">Gumô</strong>
-            <span className="brand-product">Flow</span>
-          </span>
+          <img
+            src="/logo-horizontal-claro.svg"
+            alt="Gumô Flow"
+            className="brand-img"
+            width={152}
+            height={34}
+          />
         </Link>
 
         <NavLinks className="sidenav" isOwner={user.isOwner} canReport={canReport} />
@@ -95,11 +97,13 @@ export default async function AppLayout({ children }) {
         <header className="topbar">
           <div className="topbar-inner">
             <Link href="/pedidos" className="brand">
-              <img src="/brand/gumo-simbolo-flow.svg" alt="" className="logo" width={38} height={38} />
-              <span className="brand-text">
-                <strong className="brand-name">Gumô</strong>
-                <span className="brand-product">Flow</span>
-              </span>
+              <img
+                src="/logo-horizontal-claro.svg"
+                alt="Gumô Flow"
+                className="brand-img"
+                width={134}
+                height={30}
+              />
             </Link>
 
             <div className="topbar-user">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { login } from "./actions";
+import { PasswordField } from "./password-field";
 
 export const metadata = { title: "Entrar — Gumô Flow" };
 
@@ -11,58 +12,69 @@ export default async function LoginPage({ searchParams }) {
   const params = await searchParams;
   const error = params?.erro === "1";
   const changed = params?.ok === "senha";
-  const email = typeof params?.email === "string" ? params.email : "";
 
   return (
     <div className="auth">
-      <div className="auth-card">
-        <aside className="auth-brand">
-          <div className="brand">
-            <img src="/brand/gumo-simbolo-flow.svg" alt="" className="logo" width={46} height={46} />
-            <span className="brand-text">
-              <strong className="brand-name">Gumô</strong>
-              <span className="brand-product">Flow</span>
-            </span>
-          </div>
-        </aside>
+      <aside className="auth-hero">
+        <img
+          src="/logo-horizontal-claro.svg"
+          alt="Gumô Flow"
+          className="auth-hero-logo"
+          width={149}
+          height={36}
+        />
 
-        <div className="auth-body">
-          <h1>Entrar</h1>
-          <p className="muted">Acesse com a conta da equipe.</p>
+        <div>
+          <h2 className="auth-hero-title">Mais velocidade. Menos retrabalho.</h2>
+          <p className="auth-hero-sub">
+            Orçamentos, catálogo e pedidos em um só lugar — direto do celular.
+          </p>
+        </div>
+      </aside>
+
+      <div className="auth-panel">
+        <div className="auth-form">
+          <img
+            src="/logo-horizontal-claro.svg"
+            alt="Gumô Flow"
+            className="auth-mobile-logo"
+            width={149}
+            height={36}
+          />
+
+          <p className="auth-eyebrow">Bem-vindo de volta</p>
+          <h1 className="auth-title">Entre para vender com agilidade.</h1>
+          <p className="auth-sub">Acesse sua conta e gerencie seus pedidos.</p>
 
           {error && <p className="alert">E-mail ou senha incorretos.</p>}
           {changed && <p className="ok">Senha alterada. Entre com a nova senha.</p>}
 
-          <form action={login} className="stack">
+          <form action={login} className="auth-fields">
             <label className="field">
               <span>E-mail</span>
               <input
                 type="email"
                 name="email"
-                defaultValue={email}
                 placeholder="voce@empresa.com"
                 autoComplete="email"
                 required
                 autoFocus
               />
             </label>
-            <label className="field">
-              <span>Senha</span>
-              <input
-                type="password"
-                name="password"
-                placeholder="Sua senha"
-                autoComplete="current-password"
-                required
-              />
-            </label>
-            <button type="submit" className="btn btn-primary btn-block">
-              Entrar
+
+            <PasswordField />
+
+            <p className="auth-forgot">
+              <Link href="/recuperar">Esqueceu a senha?</Link>
+            </p>
+
+            <button type="submit" className="auth-submit">
+              Entrar na minha conta →
             </button>
           </form>
 
-          <p className="muted small" style={{ marginTop: 16 }}>
-            <Link href="/recuperar">Esqueci a senha</Link>
+          <p className="auth-help">
+            Precisa de ajuda? <Link href="/recuperar">Fale com nosso time</Link>
           </p>
         </div>
       </div>

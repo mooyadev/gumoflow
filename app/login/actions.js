@@ -16,7 +16,7 @@ export async function login(formData) {
   const user = await get("SELECT id, password_hash FROM users WHERE email = ?", [email]);
 
   if (!user || !(await verifyPassword(password, user.password_hash))) {
-    redirect(`/login?erro=1&email=${encodeURIComponent(email)}`);
+    redirect("/login?erro=1");
   }
 
   await run("DELETE FROM sessions WHERE expires_at <= datetime('now')");
