@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { getCompanyRole } from "@/lib/roles";
 import { brl } from "@/lib/format";
-import { all, get } from "@/lib/db";
+import { all } from "@/lib/db";
 import { photoUrl } from "@/lib/photo";
 import { adjustStock, createProduct, updateProduct } from "./actions";
 import ProductPhotoForm from "./product-photo";
@@ -24,6 +24,12 @@ const ERRORS = {
   dono: "Só o dono da empresa pode mudar o catálogo.",
 };
 
+function formatBRLParts(cents) {
+  const value = (Number(cents || 0) / 100).toFixed(2);
+  const [intPart, decPart] = value.split(".");
+  return `${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${decPart}`;
+}
+
 export default async function CatalogPage({ searchParams }) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
@@ -31,25 +37,38 @@ export default async function CatalogPage({ searchParams }) {
   const canEdit = role === "dono";
   const params = await searchParams;
   const query = String(params?.q ?? "").trim();
+  const stockFilter = params?.filtro === "baixo" ? "baixo" : "todos";
   const ok = MESSAGES[params?.ok];
   const error = ERRORS[params?.erro];
 
-  const like = `%${query}%`;
-  const products = await all(
+  const allProducts = await all(
     `SELECT p.*, EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id) AS has_image
        FROM products p
       WHERE p.company_id = ? AND p.active = 1
-        AND (p.name LIKE ? OR p.code LIKE ? OR p.category LIKE ?)
       ORDER BY p.category, p.name`,
-    [company.id, like, like, like],
+    [company.id],
   );
 
-  const lowStock = (
-    await get(
-      "SELECT COUNT(*) AS total FROM products WHERE company_id = ? AND active = 1 AND stock <= min_stock",
-      [company.id],
-    )
-  ).total;
+  const totalProducts = allProducts.length;
+  const lowStockCount = allProducts.filter((p) => p.stock <= p.min_stock).length;
+  const categoriesCount = new Set(
+    allProducts.map((p) => (p.category || "Geral").trim()).filter(Boolean),
+  ).size;
+  const inventoryValueCents = allProducts.reduce(
+    (sum, p) => sum + Number(p.price_cents || 0) * Math.max(0, Number(p.stock || 0)),
+    0,
+  );
+
+  const qLower = query.toLowerCase();
+  const products = allProducts.filter((p) => {
+    const matchStock = stockFilter === "todos" || p.stock <= p.min_stock;
+    const matchQuery =
+      !qLower ||
+      String(p.name || "").toLowerCase().includes(qLower) ||
+      String(p.code || "").toLowerCase().includes(qLower) ||
+      String(p.category || "").toLowerCase().includes(qLower);
+    return matchStock && matchQuery;
+  });
 
   return (
     <>
@@ -57,182 +76,302 @@ export default async function CatalogPage({ searchParams }) {
         <div>
           <h1>Catálogo</h1>
           <p className="muted">
-            {products.length} produtos ativos · {lowStock} no estoque mínimo
+            Produtos, preços e controle de estoque de {company.name || "sua empresa"}.
           </p>
         </div>
-        {canEdit && (
-          <Link href="/importar?tipo=produtos" className="btn">
-            Importar planilha
-          </Link>
-        )}
+        <div className="gf-head-actions">
+          {canEdit && (
+            <Link href="/importar?tipo=produtos" className="btn">
+              Importar planilha
+            </Link>
+          )}
+        </div>
       </div>
 
       {ok && <p className="ok">{ok}</p>}
       {error && <p className="alert">{error}</p>}
 
-      <form className="search-box" action="/catalogo" method="get">
-        <input
-          type="search"
-          name="q"
-          defaultValue={query}
-          placeholder="Buscar por nome, código ou categoria"
-          aria-label="Buscar produto"
-        />
-        <button type="submit" className="btn">
-          Buscar
-        </button>
-      </form>
+      {/* KPIs do Catálogo */}
+      <section className="gf-kpi-grid" aria-label="Resumo do catálogo">
+        <div className="gf-kpi-card">
+          <div className="gf-kpi-top">
+            <span className="gf-kpi-label">Produtos ativos</span>
+            <span className="gf-kpi-icon is-blue" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+              </svg>
+            </span>
+          </div>
+          <div className="gf-kpi-value">
+            <span>{totalProducts}</span>
+          </div>
+          <div className="gf-kpi-meta">
+            {categoriesCount === 1 ? "1 categoria cadastrada" : `${categoriesCount} categorias cadastradas`}
+          </div>
+        </div>
+
+        <div className="gf-kpi-card">
+          <div className="gf-kpi-top">
+            <span className="gf-kpi-label">Estoque mínimo</span>
+            <span className={`gf-kpi-icon ${lowStockCount > 0 ? "is-amber" : "is-green"}`} aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            </span>
+          </div>
+          <div className="gf-kpi-value">
+            <span>{lowStockCount}</span>
+          </div>
+          <div className="gf-kpi-meta">
+            {lowStockCount === 0
+              ? "Tudo acima do mínimo"
+              : lowStockCount === 1
+                ? "1 item precisa reposição"
+                : `${lowStockCount} itens precisam reposição`}
+          </div>
+        </div>
+
+        <div className="gf-kpi-card">
+          <div className="gf-kpi-top">
+            <span className="gf-kpi-label">Valor em estoque</span>
+            <span className="gf-kpi-icon is-slate" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <line x1="2" y1="10" x2="22" y2="10" />
+              </svg>
+            </span>
+          </div>
+          <div className="gf-kpi-value">
+            <span className="gf-kpi-currency">R$</span>
+            <span>{formatBRLParts(inventoryValueCents)}</span>
+          </div>
+          <div className="gf-kpi-meta">Baseado no preço de venda atual</div>
+        </div>
+      </section>
+
+      {/* Toolbar: Filtros + Busca */}
+      <div className="gf-toolbar">
+        <div className="gf-filter-track" role="tablist" aria-label="Filtrar produtos">
+          <Link
+            href={query ? `/catalogo?q=${encodeURIComponent(query)}` : "/catalogo"}
+            className={`gf-pill${stockFilter === "todos" ? " is-active" : ""}`}
+          >
+            Todos <span className="gf-pill-count">{totalProducts}</span>
+          </Link>
+          <Link
+            href={
+              query
+                ? `/catalogo?filtro=baixo&q=${encodeURIComponent(query)}`
+                : "/catalogo?filtro=baixo"
+            }
+            className={`gf-pill${stockFilter === "baixo" ? " is-active" : ""}${
+              stockFilter !== "baixo" && lowStockCount === 0 ? " is-zero" : ""
+            }`}
+          >
+            Estoque baixo <span className="gf-pill-count">{lowStockCount}</span>
+          </Link>
+        </div>
+
+        <form className="gf-search-form" action="/catalogo" method="get">
+          {stockFilter === "baixo" && <input type="hidden" name="filtro" value="baixo" />}
+          <div className="gf-search-wrap">
+            <svg
+              className="gf-search-icon"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              name="q"
+              className="gf-search-input"
+              defaultValue={query}
+              placeholder="Buscar nome, código ou categoria"
+              aria-label="Buscar produto"
+            />
+          </div>
+          <button type="submit" className="btn gf-search-btn">
+            Buscar
+          </button>
+        </form>
+      </div>
 
       {canEdit && (
-      <details className="card new-product">
-        <summary>+ Novo produto</summary>
-        <form action={createProduct} className="form-grid">
-          <label className="field span-2">
-            <span>Nome</span>
-            <input name="name" required placeholder="Ex.: Lanterna LED 300 lm" />
-          </label>
-          <label className="field">
-            <span>Código</span>
-            <input name="code" required placeholder="LT-300" />
-          </label>
-          <label className="field">
-            <span>Categoria</span>
-            <input name="category" placeholder="Lanternas" />
-          </label>
-          <label className="field">
-            <span>Unidade</span>
-            <input name="unit" placeholder="un" />
-          </label>
-          <label className="field">
-            <span>Preço (R$)</span>
-            <input name="price" inputMode="decimal" placeholder="89,90" />
-          </label>
-          <label className="field">
-            <span>Estoque inicial</span>
-            <input name="stock" inputMode="numeric" placeholder="0" />
-          </label>
-          <label className="field">
-            <span>Estoque mínimo</span>
-            <input name="min_stock" inputMode="numeric" placeholder="0" />
-          </label>
-          <div className="span-all">
-            <button type="submit" className="btn btn-primary">
-              Criar produto
-            </button>
-          </div>
-        </form>
-      </details>
+        <details className="gf-create-card">
+          <summary className="gf-create-summary">
+            <span className="gf-create-title">+ Novo produto</span>
+            <span className="gf-create-hint">Cadastre item, preço e estoque inicial</span>
+          </summary>
+          <form action={createProduct} className="form-grid gf-create-form">
+            <label className="field span-2">
+              <span>Nome</span>
+              <input name="name" required placeholder="Ex.: Lanterna LED 300 lm" />
+            </label>
+            <label className="field">
+              <span>Código</span>
+              <input name="code" required placeholder="LT-300" />
+            </label>
+            <label className="field">
+              <span>Categoria</span>
+              <input name="category" placeholder="Lanternas" />
+            </label>
+            <label className="field">
+              <span>Unidade</span>
+              <input name="unit" placeholder="un" />
+            </label>
+            <label className="field">
+              <span>Preço (R$)</span>
+              <input name="price" inputMode="decimal" placeholder="89,90" />
+            </label>
+            <label className="field">
+              <span>Estoque inicial</span>
+              <input name="stock" inputMode="numeric" placeholder="0" />
+            </label>
+            <label className="field">
+              <span>Estoque mínimo</span>
+              <input name="min_stock" inputMode="numeric" placeholder="0" />
+            </label>
+            <div className="span-all">
+              <button type="submit" className="btn btn-primary">
+                Criar produto
+              </button>
+            </div>
+          </form>
+        </details>
       )}
 
       {products.length === 0 ? (
         <div className="card empty">
           <h2>Nenhum produto encontrado</h2>
           <p className="muted">Tente outro termo ou cadastre um produto novo.</p>
+          {(query || stockFilter === "baixo") && (
+            <Link href="/catalogo" className="btn">
+              Limpar filtros
+            </Link>
+          )}
         </div>
       ) : (
-        <div className="product-grid">
+        <div className="gf-product-grid">
           {products.map((product) => {
             const low = product.stock <= product.min_stock;
             const src = photoUrl(product);
             return (
-              <article key={product.id} className="card product">
-                {src ? (
-                  <img
-                    className="product-photo"
-                    src={src}
-                    alt={product.name}
-                    loading="lazy"
-                    width="400"
-                    height="300"
-                  />
-                ) : (
-                  <div className="product-photo placeholder" aria-hidden="true">
-                    {(product.category || "?").trim().charAt(0).toUpperCase()}
-                  </div>
-                )}
-
-                <div className="row-between">
-                  <span className="badge badge-plain">{product.category}</span>
-                  <span className="mono muted">{product.code}</span>
-                </div>
-
-                <h3>{product.name}</h3>
-
-                <div className="row-between product-numbers">
-                  <span className="price">
-                    {brl(product.price_cents)}
-                    <small className="muted"> / {product.unit}</small>
-                  </span>
-                  <span className={low ? "stock low" : "stock"}>
-                    {product.stock} em estoque
-                  </span>
-                </div>
-
-                {low && <p className="small low-note">No estoque mínimo ({product.min_stock}).</p>}
-
-                {canEdit && (
-                <details className="manage">
-                  <summary>Editar e ajustar</summary>
-
-                  <ProductPhotoForm id={product.id} hasPhoto={Boolean(src)} />
-
-                  <form action={updateProduct} className="stack photo-divider">
-                    <input type="hidden" name="id" value={product.id} />
-                    <label className="field">
-                      <span>Nome</span>
-                      <input name="name" defaultValue={product.name} required />
-                    </label>
-                    <div className="form-grid">
-                      <label className="field">
-                        <span>Código</span>
-                        <input name="code" defaultValue={product.code} required />
-                      </label>
-                      <label className="field">
-                        <span>Categoria</span>
-                        <input name="category" defaultValue={product.category} />
-                      </label>
-                      <label className="field">
-                        <span>Unidade</span>
-                        <input name="unit" defaultValue={product.unit} />
-                      </label>
-                      <label className="field">
-                        <span>Preço (R$)</span>
-                        <input
-                          name="price"
-                          inputMode="decimal"
-                          defaultValue={(product.price_cents / 100).toFixed(2).replace(".", ",")}
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Estoque mínimo</span>
-                        <input name="min_stock" inputMode="numeric" defaultValue={product.min_stock} />
-                      </label>
-                      <label className="field checkbox">
-                        <input type="checkbox" name="active" value="1" defaultChecked />
-                        <span>Produto ativo</span>
-                      </label>
+              <article key={product.id} className="gf-item-card">
+                <div className="gf-product-media">
+                  {src ? (
+                    <img
+                      className="gf-product-img"
+                      src={src}
+                      alt={product.name}
+                      loading="lazy"
+                      width="400"
+                      height="300"
+                    />
+                  ) : (
+                    <div className="gf-product-placeholder" aria-hidden="true">
+                      <span>{(product.category || "?").trim().charAt(0).toUpperCase()}</span>
                     </div>
-                    <button type="submit" className="btn btn-primary btn-sm">
-                      Salvar
-                    </button>
-                  </form>
+                  )}
+                  <span className="gf-code-tag mono">{product.code}</span>
+                </div>
 
-                  <form action={adjustStock} className="stack adjust">
-                    <input type="hidden" name="id" value={product.id} />
-                    <label className="field">
-                      <span>Ajuste de estoque (use − para saída)</span>
-                      <input name="delta" inputMode="numeric" defaultValue="0" />
-                    </label>
-                    <label className="field">
-                      <span>Motivo</span>
-                      <input name="reason" placeholder="Compra, perda, contagem" />
-                    </label>
-                    <button type="submit" className="btn btn-sm">
-                      Aplicar ajuste
-                    </button>
-                  </form>
-                </details>
-                )}
+                <div className="gf-item-body">
+                  <div className="gf-item-meta-row">
+                    <span className="badge badge-plain">{product.category || "Geral"}</span>
+                    <span className={`gf-stock-pill${low ? " is-low" : ""}`}>
+                      {product.stock} {product.unit || "un"}
+                    </span>
+                  </div>
+
+                  <h3 className="gf-item-title">{product.name}</h3>
+
+                  <div className="gf-price-row">
+                    <span className="gf-item-price">{brl(product.price_cents)}</span>
+                    <small className="muted">/ {product.unit || "un"}</small>
+                  </div>
+
+                  {low && (
+                    <p className="gf-low-note">No estoque mínimo ({product.min_stock}).</p>
+                  )}
+
+                  {canEdit && (
+                    <details className="gf-manage">
+                      <summary>Editar e ajustar estoque</summary>
+
+                      <ProductPhotoForm id={product.id} hasPhoto={Boolean(src)} />
+
+                      <form action={updateProduct} className="stack photo-divider">
+                        <input type="hidden" name="id" value={product.id} />
+                        <label className="field">
+                          <span>Nome</span>
+                          <input name="name" defaultValue={product.name} required />
+                        </label>
+                        <div className="form-grid">
+                          <label className="field">
+                            <span>Código</span>
+                            <input name="code" defaultValue={product.code} required />
+                          </label>
+                          <label className="field">
+                            <span>Categoria</span>
+                            <input name="category" defaultValue={product.category} />
+                          </label>
+                          <label className="field">
+                            <span>Unidade</span>
+                            <input name="unit" defaultValue={product.unit} />
+                          </label>
+                          <label className="field">
+                            <span>Preço (R$)</span>
+                            <input
+                              name="price"
+                              inputMode="decimal"
+                              defaultValue={(product.price_cents / 100).toFixed(2).replace(".", ",")}
+                            />
+                          </label>
+                          <label className="field">
+                            <span>Estoque mínimo</span>
+                            <input
+                              name="min_stock"
+                              inputMode="numeric"
+                              defaultValue={product.min_stock}
+                            />
+                          </label>
+                          <label className="field checkbox">
+                            <input type="checkbox" name="active" value="1" defaultChecked />
+                            <span>Produto ativo</span>
+                          </label>
+                        </div>
+                        <button type="submit" className="btn btn-primary btn-sm">
+                          Salvar alterações
+                        </button>
+                      </form>
+
+                      <form action={adjustStock} className="stack adjust">
+                        <input type="hidden" name="id" value={product.id} />
+                        <label className="field">
+                          <span>Ajuste de estoque (use − para saída)</span>
+                          <input name="delta" inputMode="numeric" defaultValue="0" />
+                        </label>
+                        <label className="field">
+                          <span>Motivo</span>
+                          <input name="reason" placeholder="Compra, perda, contagem" />
+                        </label>
+                        <button type="submit" className="btn btn-sm">
+                          Aplicar ajuste
+                        </button>
+                      </form>
+                    </details>
+                  )}
+                </div>
               </article>
             );
           })}

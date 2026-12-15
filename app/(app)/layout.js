@@ -2,9 +2,11 @@ import Link from "next/link";
 import { logout } from "@/app/login/actions";
 import { requireUser } from "@/lib/auth";
 import { getActiveCompany, listCompanies } from "@/lib/company";
+import { get } from "@/lib/db";
 import { getCompanyRole } from "@/lib/roles";
 import { setActiveCompany } from "./conta/actions";
 import { NavLinks } from "./nav";
+import { SidebarNav } from "./sidebar-nav";
 import "./app-upgrade.css";
 
 function initials(name) {
@@ -26,24 +28,43 @@ export default async function AppLayout({ children }) {
     ? `/empresa/logo?v=${encodeURIComponent(company.version)}`
     : null;
 
+  let pendingQuotes = 0;
+  let lowStock = 0;
+
+  if (company?.id) {
+    const [qRow, sRow] = await Promise.all([
+      get(
+        "SELECT COUNT(*) AS total FROM orders WHERE company_id = ? AND status = 'orcamento'",
+        [company.id],
+      ),
+      get(
+        "SELECT COUNT(*) AS total FROM products WHERE company_id = ? AND active = 1 AND stock <= min_stock",
+        [company.id],
+      ),
+    ]);
+    pendingQuotes = Number(qRow?.total ?? 0);
+    lowStock = Number(sRow?.total ?? 0);
+  }
+
+  const needsCompanySetup =
+    company && (!company.name || company.name.trim().toLowerCase() === "minha empresa");
+
   return (
     <div className="app gf-app-v2">
-      <aside className="sidebar">
-        <Link href="/pedidos" className="brand">
-          <img
-            src="/logo-horizontal-claro.svg"
-            alt="Gumô Flow"
-            className="brand-img"
-            width={152}
-            height={34}
-          />
-        </Link>
+      <aside className="sidebar gf-sidebar-v2">
+        <div className="gf-side-top">
+          <Link href="/pedidos" className="brand">
+            <img
+              src="/logo-horizontal-claro.svg"
+              alt="Gumô Flow"
+              className="brand-img"
+              width={146}
+              height={32}
+            />
+          </Link>
 
-        <NavLinks className="sidenav" isOwner={user.isOwner} canReport={canReport} />
-
-        <div className="sidebar-foot">
           {company && (
-            <details className="company-switch">
+            <details className="company-switch gf-company-top">
               <summary className="company-card" title="Gerenciar ou trocar empresa">
                 {logoUrl ? (
                   <img src={logoUrl} alt="" className="company-logo" width={30} height={30} />
@@ -53,20 +74,21 @@ export default async function AppLayout({ children }) {
                   </span>
                 )}
                 <span className="company-meta">
-                  <small>{companies.length > 1 ? "Sua empresa · trocar" : "Sua empresa"}</small>
+                  <small>{companies.length > 1 ? "Empresa · trocar" : "Empresa ativa"}</small>
                   <strong>{company.name || "Sem nome"}</strong>
                 </span>
                 <svg
                   className="gf-side-chev"
-                  width="16"
-                  height="16"
+                  width="15"
+                  height="15"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2"
                   aria-hidden="true"
                 >
-                  <path d="m9 18 6-6-6-6" />
+                  <path d="m7 15 5 5 5-5" />
+                  <path d="m7 9 5-5 5 5" />
                 </svg>
               </summary>
 
@@ -90,48 +112,81 @@ export default async function AppLayout({ children }) {
             </details>
           )}
 
-          <Link href="/conta" className="user-card" title="Conta e senha">
-            <span className="avatar" aria-hidden="true">
-              {initials(user.name)}
-            </span>
-            <span className="user-meta">
-              <strong>{user.name}</strong>
-              <small>Conta e senha</small>
-            </span>
-            <svg
-              className="gf-side-chev"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path d="m9 18 6-6-6-6" />
+          <Link href="/pedidos/novo" className="gf-side-cta">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
+            <span>Novo orçamento</span>
           </Link>
+        </div>
 
-          <form action={logout}>
-            <button type="submit" className="btn btn-ghost btn-sm btn-block gf-logout-btn">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+        <SidebarNav
+          isOwner={Boolean(user.isOwner)}
+          canReport={canReport}
+          pendingQuotes={pendingQuotes}
+          lowStock={lowStock}
+        />
+
+        <div className="sidebar-foot gf-side-foot">
+          {pendingQuotes > 0 ? (
+            <Link href="/pedidos?status=orcamento" className="gf-side-callout">
+              <span className="gf-callout-dot" aria-hidden="true" />
+              <div>
+                <strong>
+                  {pendingQuotes === 1
+                    ? "1 orçamento pendente"
+                    : `${pendingQuotes} orçamentos pendentes`}
+                </strong>
+                <small>Clique para acompanhar →</small>
+              </div>
+            </Link>
+          ) : needsCompanySetup ? (
+            <Link href="/conta" className="gf-side-callout">
+              <span className="gf-callout-dot" aria-hidden="true" />
+              <div>
+                <strong>Personalize sua empresa</strong>
+                <small>Adicione nome e logo nos PDFs →</small>
+              </div>
+            </Link>
+          ) : null}
+
+          <div className="gf-user-row">
+            <Link href="/conta" className="user-card gf-user-compact" title="Conta e senha">
+              <span className="avatar" aria-hidden="true">
+                {initials(user.name)}
+              </span>
+              <span className="user-meta">
+                <strong>{user.name}</strong>
+                <small>Conta e senha</small>
+              </span>
+            </Link>
+
+            <form action={logout}>
+              <button
+                type="submit"
+                className="gf-logout-icon"
+                title="Sair da conta"
+                aria-label="Sair da conta"
               >
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
-              </svg>
-              <span>Sair</span>
-            </button>
-          </form>
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+              </button>
+            </form>
+          </div>
         </div>
       </aside>
 
