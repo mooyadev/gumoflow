@@ -57,13 +57,12 @@ export default async function OrderPage({ params, searchParams }) {
   const canCancel = !["entregue", "cancelado"].includes(order.status);
   const canEdit = ["orcamento", "aprovado"].includes(order.status);
 
-  // Link público para o cliente abrir o PDF sem login.
-  const sharePath = order.share_token ? `/p/${order.share_token}/pdf` : null;
+  // Link público interativo para o cliente ver o pedido, baixar PDF, aprovar e pagar via Pix.
+  const sharePath = order.share_token ? `/p/${order.share_token}` : null;
   const requestHeaders = await headers();
   const proto = requestHeaders.get("x-forwarded-proto") ?? "https";
   const host = requestHeaders.get("host") ?? "";
   const origin = host ? `${proto}://${host}` : "";
-  const shareUrl = sharePath ? `${origin}${sharePath}` : "";
   const hasClientPhone = Boolean(normalizeBrazilPhone(order.client_phone));
   const whatsappUrl = buildOrderWhatsAppUrl({
     clientName: order.client_name,
@@ -71,7 +70,8 @@ export default async function OrderPage({ params, searchParams }) {
     numberFormatted: orderNumber(order.number),
     status: order.status,
     totalCents: order.total_cents,
-    shareUrl,
+    shareToken: order.share_token || "",
+    origin,
   });
 
   return (
@@ -88,6 +88,9 @@ export default async function OrderPage({ params, searchParams }) {
           </div>
           <p className="muted">
             {order.client_name} · criado em {formatDateTime(order.created_at)}
+            {order.client_approved_at
+              ? ` · aprovado pelo cliente em ${formatDateTime(order.client_approved_at)}`
+              : ""}
           </p>
         </div>
 
@@ -155,7 +158,15 @@ export default async function OrderPage({ params, searchParams }) {
       )}
 
       {ok === "link" && (
-        <p className="ok">Link criado. O cliente abre o PDF sem entrar no sistema.</p>
+        <p className="ok">
+          Link criado. O cliente acessa o pedido, baixa o PDF, aprova e paga via Pix sem login.
+        </p>
+      )}
+
+      {ok === "duplicado" && (
+        <p className="ok">
+          Pedido duplicado como novo orçamento. Revise os itens ou envie ao cliente.
+        </p>
       )}
 
       <div className="order-grid">
@@ -275,9 +286,17 @@ export default async function OrderPage({ params, searchParams }) {
               >
                 Enviar no WhatsApp
               </a>
+              <a
+                className="btn btn-block"
+                href={sharePath}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Abrir página pública
+              </a>
               <p className="muted small">
-                Quem tem o link abre o PDF sem login. Para desligar o link, crie outro pedido ou
-                peça a troca no suporte.
+                Quem tem o link vê os itens, baixa o PDF, aprova o orçamento e paga via Pix sem
+                login.
               </p>
             </div>
           ) : (
@@ -285,7 +304,7 @@ export default async function OrderPage({ params, searchParams }) {
               <form action={createShareLink} className="stack" style={{ marginTop: 0 }}>
                 <input type="hidden" name="id" value={order.id} />
                 <p className="muted small">
-                  Cria um link do PDF para mandar no WhatsApp. Só quem receber o link abre o arquivo.
+                  Cria um link público para mandar no WhatsApp (com resumo, PDF, aprovação e Pix).
                 </p>
                 <button type="submit" className="btn btn-primary btn-block">
                   Criar link para WhatsApp

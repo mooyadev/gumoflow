@@ -1103,6 +1103,200 @@
   margin-bottom: 12px;
 }
 
+/* ---------- Alerta de orçamento parado ---------- */
+.gf-status-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.gf-mobile-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.gf-stale-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #FFF7ED;
+  border: 1px solid #FED7AA;
+  color: #C2410C;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Seção Cobrança via Pix (/conta) ---------- */
+.gf-pix-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(240px, 310px);
+  gap: 20px;
+  align-items: start;
+  margin-top: 14px;
+}
+
+.gf-pix-form {
+  margin-top: 0;
+}
+
+.gf-switch-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #F7F8FC;
+  border: 1px solid #E5E7EB;
+  cursor: pointer;
+}
+
+.gf-switch-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.gf-switch-track {
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #D1D5DB;
+  padding: 2px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  transition: background-color 150ms ease;
+}
+
+.gf-switch-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(9, 9, 15, 0.16);
+  transition: transform 150ms ease;
+}
+
+.gf-switch-input:checked + .gf-switch-track {
+  background: #2563EB;
+}
+
+.gf-switch-input:checked + .gf-switch-track .gf-switch-thumb {
+  transform: translateX(18px);
+}
+
+.gf-switch-input:focus-visible + .gf-switch-track {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+}
+
+.gf-switch-text {
+  display: grid;
+  gap: 2px;
+}
+
+.gf-switch-text strong {
+  font-size: 0.88rem;
+  color: #09090F;
+}
+
+.gf-switch-text small {
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.gf-field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gf-pix-check {
+  font-size: 0.84rem;
+  color: #1F2937;
+  cursor: pointer;
+}
+
+.gf-pix-preview {
+  background: #F7F8FC;
+  border: 1px solid #E5E7EB;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.gf-pix-preview-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gf-pix-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.gf-qr-box {
+  width: 184px;
+  height: 184px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  box-shadow: 0 1px 2px rgba(9, 9, 15, 0.04);
+}
+
+.gf-qr-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gf-pix-preview-meta {
+  display: grid;
+  gap: 2px;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.gf-pix-preview-meta strong {
+  font-size: 0.88rem;
+  color: #09090F;
+}
+
+.gf-pix-hint {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.gf-pix-empty {
+  padding: 28px 12px;
+}
+
 @media (max-width: 860px) {
   .gf-app-v2 .page-head {
     flex-direction: column;
@@ -1141,6 +1335,9 @@
   }
   .gf-product-grid,
   .gf-client-grid {
+    grid-template-columns: 1fr;
+  }
+  .gf-pix-layout {
     grid-template-columns: 1fr;
   }
 }

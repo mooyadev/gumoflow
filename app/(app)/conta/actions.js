@@ -223,3 +223,40 @@ export async function removeCompanyLogo(formData) {
   revalidatePath("/conta");
   return { ok: true };
 }
+
+// Salva as configurações de cobrança via Pix da empresa (somente dono).
+export async function saveCompanyPix(formData) {
+  const user = await requireUser();
+  const id = parseId(formData.get("id"));
+
+  if (!(await ownCompany(user.id, id))) redirect("/conta?erro=empresa");
+  if (!(await canManageCompany(user.id, id))) redirect("/conta?erro=dono");
+
+  const pixEnabled =
+    formData.get("pix_enabled") === "on" || formData.get("pix_enabled") === "1" ? 1 : 0;
+  const pixKey = String(formData.get("pix_key") ?? "").trim().slice(0, 77);
+  const pixName = String(formData.get("pix_name") ?? "").trim().slice(0, 25);
+  const pixCity = String(formData.get("pix_city") ?? "").trim().slice(0, 15);
+  const pixOnQuote =
+    formData.get("pix_on_quote") === "on" || formData.get("pix_on_quote") === "1" ? 1 : 0;
+
+  if (pixEnabled === 1 && !pixKey) {
+    redirect("/conta?erro=pix_chave#pix");
+  }
+
+  await run(
+    `UPDATE companies
+        SET pix_enabled = ?,
+            pix_key = ?,
+            pix_name = ?,
+            pix_city = ?,
+            pix_on_quote = ?,
+            updated_at = datetime('now')
+      WHERE id = ?`,
+    [pixEnabled, pixKey, pixName, pixCity, pixOnQuote, id],
+  );
+
+  revalidatePath("/conta");
+  revalidatePath("/pedidos");
+  redirect("/conta?ok=pix#pix");
+}
