@@ -1,8 +1,9 @@
 /* =========================================================================
-   GUMÔ FLOW — UPGRADE UI/UX v2.7 (PALETA H2 CLARO + LEIS DE UX/UI)
-   - Fundo canvas #F7F8FC para destacar cards #FFFFFF com borda #E5E7EB
-   - Workspace alinhado à esquerda (elimina espaço morto no desktop)
-   - KPIs executivos, busca instantânea e ações rápidas na linha
+   GUMÔ FLOW — UPGRADE UI/UX v2.8 (PALETA H2 CLARO — REFINAMENTO RIGOROSO)
+   - Container fluido até 1440px (elimina vazio morto em monitores Full HD)
+   - KPIs tipográficos (Plus Jakarta Sans + tabular-nums + ícone em badge)
+   - Trilha única de filtros (segmented control — sem briga com o CTA azul)
+   - Tabela com alinhamento estrito à direita em Total/Ações e sem borda dupla
    ========================================================================= */
 
 .gf-app-v2 {
@@ -17,22 +18,45 @@
 .gf-app-v2 .content {
   background-color: #F7F8FC;
   min-height: 100dvh;
+  min-width: 0;
+  flex: 1;
 }
 
 @media (min-width: 861px) {
   .gf-app-v2 .shell {
-    max-width: 1280px;
-    width: 100%;
-    margin: 0;
-    padding: 28px 36px 48px;
+    max-width: 1440px !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 32px 40px 56px !important;
   }
 }
 
+.gf-app-v2 .page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.gf-app-v2 .page-head h1 {
+  margin: 0 0 4px;
+  letter-spacing: -0.025em;
+  color: #09090F;
+}
+
+.gf-app-v2 .page-head .muted {
+  margin: 0;
+  color: #52526B;
+}
+
+/* ---------- Sidebar Footer (alinhamento cirúrgico) ---------- */
 .gf-app-v2 .company-card,
 .gf-app-v2 .user-card {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid transparent;
   transition: background-color 150ms ease, border-color 150ms ease;
@@ -46,7 +70,7 @@
 
 .gf-side-chev {
   margin-left: auto;
-  color: #6B7280;
+  color: #9CA3AF;
   flex-shrink: 0;
 }
 
@@ -54,16 +78,25 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 9px;
+  gap: 10px;
   min-height: 38px;
-  padding: 0 12px;
+  padding: 0 10px !important;
   border-radius: 10px;
   color: #52526B;
   font-weight: 600;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.gf-logout-btn svg {
+  width: 30px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .gf-logout-btn:hover {
   background-color: #FEF2F2;
+  border-color: #FECACA;
   color: #DC2626;
 }
 
@@ -71,129 +104,181 @@
 .gf-kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin: 0 0 20px;
+  gap: 16px;
+  margin: 0 0 22px;
 }
 
 .gf-kpi-card {
   background: #FFFFFF;
   border: 1px solid #E5E7EB;
   border-radius: 14px;
-  padding: 16px 18px;
-  box-shadow: 0 1px 2px rgba(9, 9, 15, 0.04);
+  padding: 18px 20px;
+  box-shadow: 0 1px 2px rgba(9, 9, 15, 0.03);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.gf-kpi-card:hover {
+  border-color: #D1D5DB;
+  box-shadow: 0 4px 12px rgba(9, 9, 15, 0.04);
 }
 
 .gf-kpi-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
 .gf-kpi-label {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: #52526B;
 }
 
-.gf-kpi-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+.gf-kpi-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.gf-kpi-icon.is-blue {
+  background: #EFF6FF;
+  color: #2563EB;
+}
+
+.gf-kpi-icon.is-green {
+  background: #ECFDF5;
+  color: #059669;
+}
+
+.gf-kpi-icon.is-slate {
+  background: #F1F5F9;
+  color: #0F172A;
 }
 
 .gf-kpi-value {
-  font-size: 1.38rem;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-family: inherit;
+  font-size: 1.62rem;
   font-weight: 800;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   color: #09090F;
   font-variant-numeric: tabular-nums;
-  line-height: 1.15;
+  line-height: 1.1;
+}
+
+.gf-kpi-currency {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #6B7280;
+  letter-spacing: 0;
 }
 
 .gf-kpi-meta {
   font-size: 0.78rem;
   color: #6B7280;
+  line-height: 1.3;
 }
 
-/* ---------- Toolbar Unificada (Filtros + Busca) ---------- */
+/* ---------- Toolbar Unificada (Trilha de Filtros + Busca) ---------- */
 .gf-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 14px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 
-.gf-pills {
-  display: flex;
+.gf-filter-track {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
+  padding: 4px;
+  background: #EEF0F6;
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
   flex-wrap: wrap;
 }
 
 .gf-pill {
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid #E5E7EB;
-  background: #FFFFFF;
-  color: #52526B;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #4B5563;
   font-size: 0.82rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .gf-pill:hover {
-  border-color: #D1D5DB;
   color: #09090F;
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .gf-pill.is-zero {
-  background: transparent;
-  border-color: transparent;
-  color: #6B7280;
+  color: #9CA3AF;
+  font-weight: 500;
 }
 
 .gf-pill.is-zero:hover {
-  background: #FFFFFF;
-  border-color: #E5E7EB;
   color: #52526B;
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .gf-pill.is-active {
-  background: #09090F;
-  border-color: #09090F;
-  color: #FFFFFF;
+  background: #FFFFFF;
+  border-color: #E5E7EB;
+  color: #09090F;
+  box-shadow: 0 1px 2px rgba(9, 9, 15, 0.06);
 }
 
 .gf-pill-count {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 1px 6px;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 6px;
   border-radius: 999px;
-  background: #F1F3F9;
+  background: rgba(9, 9, 15, 0.06);
   color: #52526B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-variant-numeric: tabular-nums;
 }
 
+.gf-pill.is-zero .gf-pill-count {
+  background: transparent;
+  color: #9CA3AF;
+  padding: 0 2px;
+  min-width: auto;
+}
+
 .gf-pill.is-active .gf-pill-count {
-  background: rgba(255, 255, 255, 0.18);
-  color: #FFFFFF;
+  background: #EFF6FF;
+  color: #2563EB;
 }
 
 .gf-search-wrap {
   position: relative;
-  width: 280px;
+  width: 268px;
   max-width: 100%;
+  flex-shrink: 0;
 }
 
 .gf-search-icon {
@@ -207,24 +292,29 @@
 
 .gf-search-input {
   width: 100%;
-  height: 40px;
+  height: 42px;
   padding: 0 34px 0 36px;
-  border-radius: 10px;
+  border-radius: 11px;
   border: 1px solid #E5E7EB;
   background: #FFFFFF;
   color: #09090F;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.gf-search-input::placeholder {
+  color: #9CA3AF;
 }
 
 .gf-search-input:focus {
   outline: none;
   border-color: #2563EB;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 
 .gf-search-clear {
   position: absolute;
-  right: 6px;
+  right: 7px;
   top: 50%;
   transform: translateY(-50%);
   width: 28px;
@@ -243,33 +333,48 @@
   color: #09090F;
 }
 
-/* ---------- Tabela & Ações Rápidas ---------- */
+/* ---------- Tabela & Ações Rápidas (sem borda dupla, alinhamento estrito) ---------- */
 .gf-table-card {
   background: #FFFFFF;
   border: 1px solid #E5E7EB;
-  border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(9, 9, 15, 0.04);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(9, 9, 15, 0.03);
   overflow: hidden;
+  padding: 0 !important;
 }
 
 .gf-table-card .table {
-  margin: 0;
+  margin: 0 !important;
   width: 100%;
   border-collapse: collapse;
+  border: none !important;
+}
+
+.gf-table-card .table thead tr {
+  border-top: none !important;
 }
 
 .gf-table-card .table thead th {
   background: #FAFBFD;
+  border-top: none !important;
   border-bottom: 1px solid #E5E7EB;
   font-size: 0.72rem;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #6B7280;
-  padding: 13px 18px;
+  padding: 13px 20px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.gf-table-card .table thead th.right,
+.gf-table-card .table tbody td.right {
+  text-align: right !important;
 }
 
 .gf-table-card .table tbody tr {
-  border-bottom: 1px solid #E5E7EB;
+  border-bottom: 1px solid #F1F3F7;
   transition: background-color 140ms ease;
 }
 
@@ -282,23 +387,23 @@
 }
 
 .gf-table-card .table tbody td {
-  padding: 14px 18px;
+  padding: 15px 20px;
   vertical-align: middle;
 }
 
 .gf-client-cell {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
 }
 
 .gf-client-av {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
-  background: #F1F3F9;
-  color: #09090F;
-  font-size: 0.75rem;
+  background: #F1F4FA;
+  color: #1E293B;
+  font-size: 0.76rem;
   font-weight: 800;
   display: grid;
   place-items: center;
@@ -319,16 +424,23 @@
 
 .gf-client-sub {
   display: block;
-  font-size: 0.76rem;
+  font-size: 0.77rem;
   color: #6B7280;
   margin-top: 2px;
+}
+
+.gf-total-cell {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #09090F;
+  white-space: nowrap;
 }
 
 .gf-row-actions {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 
 .gf-act-btn {
@@ -350,7 +462,7 @@
 .gf-act-btn:hover {
   border-color: #2563EB;
   color: #2563EB;
-  background: rgba(37, 99, 235, 0.08);
+  background: #EFF6FF;
 }
 
 .gf-act-open {
@@ -376,9 +488,16 @@
 }
 
 @media (max-width: 860px) {
+  .gf-app-v2 .page-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
   .gf-kpi-grid {
     grid-template-columns: 1fr;
     gap: 10px;
+  }
+  .gf-filter-track {
+    width: 100%;
   }
   .gf-search-wrap {
     width: 100%;

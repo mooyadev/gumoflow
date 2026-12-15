@@ -3,10 +3,14 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
-function formatBRL(cents) {
+function formatBRLParts(cents) {
   const value = (Number(cents || 0) / 100).toFixed(2);
   const [intPart, decPart] = value.split(".");
-  return `R$ ${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${decPart}`;
+  return `${intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${decPart}`;
+}
+
+function formatBRL(cents) {
+  return `R$ ${formatBRLParts(cents)}`;
 }
 
 function getInitials(name) {
@@ -83,9 +87,19 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
         <div className="gf-kpi-card">
           <div className="gf-kpi-top">
             <span className="gf-kpi-label">Em orçamento</span>
-            <span className="gf-kpi-dot" style={{ background: "#2563EB" }} aria-hidden="true" />
+            <span className="gf-kpi-icon is-blue" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+              </svg>
+            </span>
           </div>
-          <div className="gf-kpi-value mono">{formatBRL(kpis.orcCents)}</div>
+          <div className="gf-kpi-value">
+            <span className="gf-kpi-currency">R$</span>
+            <span>{formatBRLParts(kpis.orcCents)}</span>
+          </div>
           <div className="gf-kpi-meta">
             {kpis.orcCount === 1 ? "1 aguardando aprovação" : `${kpis.orcCount} aguardando aprovação`}
           </div>
@@ -94,9 +108,16 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
         <div className="gf-kpi-card">
           <div className="gf-kpi-top">
             <span className="gf-kpi-label">Aprovados / Em fluxo</span>
-            <span className="gf-kpi-dot" style={{ background: "#059669" }} aria-hidden="true" />
+            <span className="gf-kpi-icon is-green" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </span>
           </div>
-          <div className="gf-kpi-value mono">{formatBRL(kpis.aprCents)}</div>
+          <div className="gf-kpi-value">
+            <span className="gf-kpi-currency">R$</span>
+            <span>{formatBRLParts(kpis.aprCents)}</span>
+          </div>
           <div className="gf-kpi-meta">
             {kpis.aprCount === 1 ? "1 confirmado" : `${kpis.aprCount} confirmados`}
           </div>
@@ -105,18 +126,26 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
         <div className="gf-kpi-card">
           <div className="gf-kpi-top">
             <span className="gf-kpi-label">Total em carteira</span>
-            <span className="gf-kpi-dot" style={{ background: "#09090F" }} aria-hidden="true" />
+            <span className="gf-kpi-icon is-slate" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <line x1="2" y1="10" x2="22" y2="10" />
+              </svg>
+            </span>
           </div>
-          <div className="gf-kpi-value mono">{formatBRL(kpis.totCents)}</div>
+          <div className="gf-kpi-value">
+            <span className="gf-kpi-currency">R$</span>
+            <span>{formatBRLParts(kpis.totCents)}</span>
+          </div>
           <div className="gf-kpi-meta">
             {kpis.totCount === 1 ? "1 pedido ativo" : `${kpis.totCount} pedidos ativos`}
           </div>
         </div>
       </section>
 
-      {/* Toolbar: Filtros + Busca */}
+      {/* Toolbar: Trilha de Filtros + Busca */}
       <div className="gf-toolbar">
-        <div className="gf-pills" role="tablist" aria-label="Filtrar pedidos por status">
+        <div className="gf-filter-track" role="tablist" aria-label="Filtrar pedidos por status">
           <button
             type="button"
             role="tab"
@@ -164,7 +193,7 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
           <input
             type="search"
             className="gf-search-input"
-            placeholder="Buscar cliente ou nº (#0001)..."
+            placeholder="Buscar cliente ou #0001"
             aria-label="Buscar pedidos"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -210,16 +239,16 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
         </div>
       ) : (
         <>
-          <div className="gf-table-card table-wrap only-desktop">
+          <div className="gf-table-card only-desktop">
             <table className="table">
               <thead>
                 <tr>
                   <th style={{ width: "96px" }}>Nº</th>
                   <th>Cliente</th>
-                  <th style={{ width: "126px" }}>Data</th>
-                  <th style={{ width: "144px" }}>Status</th>
-                  <th className="right" style={{ width: "136px" }}>Total</th>
-                  <th className="right" style={{ width: "168px" }}>Ações</th>
+                  <th style={{ width: "136px" }}>Data</th>
+                  <th style={{ width: "152px" }}>Status</th>
+                  <th className="right" style={{ width: "148px" }}>Total</th>
+                  <th className="right" style={{ width: "184px" }}>Ações</th>
                 </tr>
               </thead>
               <tbody>
@@ -247,7 +276,7 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
                       <td>
                         <span className={`badge ${st.cls}`}>{st.label}</span>
                       </td>
-                      <td className="right strong mono">{formatBRL(row.totalCents)}</td>
+                      <td className="right gf-total-cell">{formatBRL(row.totalCents)}</td>
                       <td className="right">
                         <div className="gf-row-actions">
                           <a
@@ -257,10 +286,17 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
                             className="gf-act-btn"
                             title="Abrir PDF"
                           >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                              <polyline points="14 2 14 8 20 8" />
+                            </svg>
                             PDF
                           </a>
                           <Link href={`/pedidos/${row.id}`} className="gf-act-open">
-                            Abrir ›
+                            Abrir
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="m9 18 6-6-6-6" />
+                            </svg>
                           </Link>
                         </div>
                       </td>
@@ -282,7 +318,7 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
                   </div>
                   <div className="row-between">
                     <strong>{row.clientName}</strong>
-                    <span className="strong mono">{formatBRL(row.totalCents)}</span>
+                    <span className="gf-total-cell">{formatBRL(row.totalCents)}</span>
                   </div>
                   <span className="muted small">
                     {row.dateFormatted} · {row.itemsCount === 1 ? "1 item" : `${row.itemsCount} itens`}
