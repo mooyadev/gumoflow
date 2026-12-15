@@ -7,6 +7,7 @@ import { requireUser, SESSION_COOKIE } from "@/lib/auth";
 import { canAccessCompany, COMPANY_COOKIE, getActiveCompany } from "@/lib/company";
 import { get, run } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { normalizePixKey } from "@/lib/pix";
 import { newRecoveryCode, normalizeRecoveryCode } from "@/lib/recovery";
 import { canManageCompany } from "@/lib/roles";
 
@@ -234,7 +235,8 @@ export async function saveCompanyPix(formData) {
 
   const pixEnabled =
     formData.get("pix_enabled") === "on" || formData.get("pix_enabled") === "1" ? 1 : 0;
-  const pixKey = String(formData.get("pix_key") ?? "").trim().slice(0, 77);
+  const pixKeyType = String(formData.get("pix_key_type") ?? "").trim();
+  const pixKey = normalizePixKey(formData.get("pix_key"), pixKeyType).slice(0, 77);
   const pixName = String(formData.get("pix_name") ?? "").trim().slice(0, 25);
   const pixCity = String(formData.get("pix_city") ?? "").trim().slice(0, 15);
   const pixOnQuote =

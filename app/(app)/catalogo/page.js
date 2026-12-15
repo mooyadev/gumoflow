@@ -41,8 +41,11 @@ export default async function CatalogPage({ searchParams }) {
   const ok = MESSAGES[params?.ok];
   const error = ERRORS[params?.erro];
 
+  const costColumn = canEdit ? ", p.cost_cents" : "";
   const allProducts = await all(
-    `SELECT p.*, EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id) AS has_image
+    `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.min_stock, p.active,
+            p.image_url${costColumn},
+            EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id) AS has_image
        FROM products p
       WHERE p.company_id = ? AND p.active = 1
       ORDER BY p.category, p.name`,
@@ -234,6 +237,10 @@ export default async function CatalogPage({ searchParams }) {
               <input name="price" inputMode="decimal" placeholder="89,90" />
             </label>
             <label className="field">
+              <span>Custo (R$)</span>
+              <input name="cost" inputMode="decimal" placeholder="0,00" />
+            </label>
+            <label className="field">
               <span>Estoque inicial</span>
               <input name="stock" inputMode="numeric" placeholder="0" />
             </label>
@@ -265,6 +272,11 @@ export default async function CatalogPage({ searchParams }) {
           {products.map((product) => {
             const low = product.stock <= product.min_stock;
             const src = photoUrl(product);
+            const costCents = canEdit ? Number(product.cost_cents || 0) : 0;
+            const hasMargin = canEdit && product.price_cents > 0 && costCents > 0;
+            const marginPct = hasMargin
+              ? Math.round(((product.price_cents - costCents) / product.price_cents) * 100)
+              : null;
             return (
               <article key={product.id} className="gf-item-card">
                 <div className="gf-product-media">
@@ -298,6 +310,16 @@ export default async function CatalogPage({ searchParams }) {
                   <div className="gf-price-row">
                     <span className="gf-item-price">{brl(product.price_cents)}</span>
                     <small className="muted">/ {product.unit || "un"}</small>
+                    {hasMargin && (
+                      <span
+                        className={`gf-margin-badge${
+                          marginPct <= 0 ? " is-danger" : marginPct < 20 ? " is-warn" : ""
+                        }`}
+                        title={`Custo: ${brl(costCents)} · Lucro unitário: ${brl(product.price_cents - costCents)}`}
+                      >
+                        Margem {marginPct}%
+                      </span>
+                    )}
                   </div>
 
                   {low && (
@@ -308,7 +330,11 @@ export default async function CatalogPage({ searchParams }) {
                     <details className="gf-manage">
                       <summary>Editar e ajustar estoque</summary>
 
-                      <ProductPhotoForm id={product.id} hasPhoto={Boolean(src)} />
+                      <ProductPhotoForm
+                        id={product.id}
+                        hasPhoto={Boolean(src)}
+                        currentPhotoUrl={src || ""}
+                      />
 
                       <form action={updateProduct} className="stack photo-divider">
                         <input type="hidden" name="id" value={product.id} />
@@ -338,6 +364,14 @@ export default async function CatalogPage({ searchParams }) {
                             />
                           </label>
                           <label className="field">
+                            <span>Custo (R$)</span>
+                            <input
+                              name="cost"
+                              inputMode="decimal"
+                              defaultValue={(costCents / 100).toFixed(2).replace(".", ",")}
+                            />
+                          </label>
+                          <label className="field">
                             <span>Estoque mínimo</span>
                             <input
                               name="min_stock"
@@ -345,7 +379,7 @@ export default async function CatalogPage({ searchParams }) {
                               defaultValue={product.min_stock}
                             />
                           </label>
-                          <label className="field checkbox">
+                          <label className="field checkbox span-all">
                             <input type="checkbox" name="active" value="1" defaultChecked />
                             <span>Produto ativo</span>
                           </label>

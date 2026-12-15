@@ -2,8 +2,42 @@
 
 import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { generatePixQr, normalizePixText } from "@/lib/pix";
+import {
+  generatePixQr,
+  inferPixKeyType,
+  normalizePixKey,
+  normalizePixText,
+  PIX_KEY_TYPES,
+} from "@/lib/pix";
 import { saveCompanyPix } from "./actions";
+
+const KEY_FIELD_META = {
+  celular: {
+    placeholder: "(65) 99910-4264",
+    inputMode: "tel",
+    hint: "Salvo com +55 automaticamente (padrão DICT do Banco Central).",
+  },
+  cpf: {
+    placeholder: "000.000.000-00",
+    inputMode: "numeric",
+    hint: "Pontos e traços são removidos automaticamente (11 dígitos).",
+  },
+  cnpj: {
+    placeholder: "00.000.000/0001-00",
+    inputMode: "numeric",
+    hint: "Pontos, barra e traço são removidos automaticamente (14 dígitos).",
+  },
+  email: {
+    placeholder: "financeiro@suaempresa.com.br",
+    inputMode: "email",
+    hint: "Convertido automaticamente para minúsculas.",
+  },
+  aleatoria: {
+    placeholder: "00000000-0000-0000-0000-000000000000",
+    inputMode: "text",
+    hint: "Cole a chave aleatória (UUID) gerada no seu banco.",
+  },
+};
 
 function SaveButton() {
   const { pending } = useFormStatus();
@@ -24,6 +58,7 @@ export default function PixForm({
   pixOnQuote,
 }) {
   const [enabled, setEnabled] = useState(Boolean(pixEnabled));
+  const [keyType, setKeyType] = useState(() => (pixKey ? inferPixKeyType(pixKey) : "celular"));
   const [key, setKey] = useState(pixKey || "");
   const [name, setName] = useState(pixName || "");
   const [city, setCity] = useState(pixCity || "");
@@ -32,14 +67,16 @@ export default function PixForm({
 
   const effectiveName = name.trim() || companyName || "LOJA";
   const effectiveCity = city.trim() || "BRASIL";
+  const normalizedKey = useMemo(() => normalizePixKey(key, keyType), [key, keyType]);
+  const keyMeta = KEY_FIELD_META[keyType] ?? KEY_FIELD_META.aleatoria;
 
   const preview = useMemo(() => {
-    const cleanKey = key.trim();
-    if (!cleanKey) return null;
+    if (!normalizedKey) return null;
     try {
       return generatePixQr(
         {
-          key: cleanKey,
+          key: normalizedKey,
+          keyType,
           name: effectiveName,
           city: effectiveCity,
           txid: "TESTEGUMO",
@@ -49,7 +86,7 @@ export default function PixForm({
     } catch {
       return null;
     }
-  }, [key, effectiveName, effectiveCity]);
+  }, [normalizedKey, keyType, effectiveName, effectiveCity]);
 
   async function copyTestCode() {
     if (!preview?.payload) return;
@@ -87,17 +124,45 @@ export default function PixForm({
           </span>
         </label>
 
-        <label className="field">
-          <span>Chave Pix</span>
-          <input
-            name="pix_key"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            placeholder="CPF, CNPJ, e-mail, +5565999990000 ou chave aleatória"
-            maxLength={77}
-            required={enabled}
-          />
-        </label>
+        <div className="form-grid" style={{ marginTop: 0 }}>
+          <label className="field">
+            <span>Tipo de chave Pix</span>
+            <select
+              name="pix_key_type"
+              value={keyType}
+              onChange={(e) => setKeyType(e.target.value)}
+            >
+              {PIX_KEY_TYPES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field">
+            <span>Chave Pix</span>
+            <input
+              name="pix_key"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              inputMode={keyMeta.inputMode}
+              placeholder={keyMeta.placeholder}
+              maxLength={77}
+              required={enabled}
+            />
+          </label>
+        </div>
+
+        <p className="muted small" style={{ marginTop: -4 }}>
+          {normalizedKey && normalizedKey !== key.trim() ? (
+            <>
+              Padrão Banco Central (DICT): <strong className="mono">{normalizedKey}</strong>
+            </>
+          ) : (
+            keyMeta.hint
+          )}
+        </p>
 
         <div className="form-grid" style={{ marginTop: 0 }}>
           <label className="field">
@@ -165,7 +230,8 @@ export default function PixForm({
             <div className="gf-pix-preview-meta">
               <strong>{normalizePixText(effectiveName, 25, "LOJA")}</strong>
               <span className="muted small">
-                {normalizePixText(effectiveCity, 15, "BRASIL")} · {key.trim()}
+                {normalizePixText(effectiveCity, 15, "BRASIL")} ·{" "}
+                <span className="mono">{normalizedKey}</span>
               </span>
             </div>
             <p className="muted small gf-pix-hint">
@@ -178,8 +244,8 @@ export default function PixForm({
         ) : (
           <div className="gf-pix-empty">
             <p className="muted small">
-              Digite sua <strong>Chave Pix</strong> ao lado para gerar o QR Code ao vivo e validar no
-              app do seu banco antes de salvar.
+              Escolha o tipo e digite sua <strong>Chave Pix</strong> ao lado para gerar o QR Code ao
+              vivo e validar no app do seu banco antes de salvar.
             </p>
           </div>
         )}

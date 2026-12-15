@@ -81,6 +81,9 @@ export default async function ReportsPage({ searchParams }) {
   const count = Number(totals?.orders ?? 0);
   const sum = Number(totals?.total ?? 0);
   const average = count > 0 ? Math.round(sum / count) : 0;
+  const totalRecords = byStatus.reduce((acc, row) => acc + Number(row.total ?? 0), 0);
+  const conversionRate = totalRecords > 0 ? Math.round((count / totalRecords) * 100) : 0;
+  const exportHref = days === 30 ? "/relatorios/export" : `/relatorios/export?dias=${days}`;
 
   return (
     <>
@@ -89,10 +92,30 @@ export default async function ReportsPage({ searchParams }) {
           <h1>Relatórios</h1>
           <p className="muted">Vendas de {company.name || "sua empresa"} por período.</p>
         </div>
+        <div className="gf-head-actions">
+          <a href={exportHref} className="btn" download>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Exportar CSV
+          </a>
+        </div>
       </div>
 
       {/* KPI Summary Strip */}
-      <section className="gf-kpi-grid" aria-label="Resumo de vendas">
+      <section className="gf-kpi-grid gf-kpi-grid-4" aria-label="Resumo de vendas">
         <div className="gf-kpi-card">
           <div className="gf-kpi-top">
             <span className="gf-kpi-label">Total vendido</span>
@@ -174,6 +197,35 @@ export default async function ReportsPage({ searchParams }) {
             <span>{formatBRLParts(average)}</span>
           </div>
           <div className="gf-kpi-meta">Média por pedido vendido</div>
+        </div>
+
+        <div className="gf-kpi-card">
+          <div className="gf-kpi-top">
+            <span className="gf-kpi-label">Taxa de conversão</span>
+            <span className="gf-kpi-icon is-amber" aria-hidden="true">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+                <polyline points="17 6 23 6 23 12" />
+              </svg>
+            </span>
+          </div>
+          <div className="gf-kpi-value">
+            <span>{conversionRate}%</span>
+          </div>
+          <div className="gf-kpi-meta">
+            {totalRecords > 0
+              ? `${count} de ${totalRecords} no período`
+              : "Sem registros no período"}
+          </div>
         </div>
       </section>
 
