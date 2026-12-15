@@ -1,8 +1,88 @@
-/* Página pública do pedido (/p/[token]) — Paleta H2 claro */
+/* Página pública do pedido (/p/[token]) — sempre fundo claro + cor de destaque da empresa */
 .gf-pub-page {
+  --pub-accent: #2563EB;
+  --pub-accent-hover: #1D4ED8;
+  --pub-accent-fg: #FFFFFF;
+  --pub-accent-text: #1D4ED8;
+  --pub-accent-soft: #EFF6FF;
+  --pub-accent-border: #BFDBFE;
+
   min-height: 100dvh;
   background: #F7F8FC;
+  color: #09090F;
+  color-scheme: light;
   padding: 28px 16px 48px;
+}
+
+.gf-pub-page[data-accent="blue"] {
+  --pub-accent: #2563EB;
+  --pub-accent-hover: #1D4ED8;
+  --pub-accent-fg: #FFFFFF;
+  --pub-accent-text: #1D4ED8;
+  --pub-accent-soft: #EFF6FF;
+  --pub-accent-border: #BFDBFE;
+}
+
+.gf-pub-page[data-accent="red"] {
+  --pub-accent: #DC2626;
+  --pub-accent-hover: #B91C1C;
+  --pub-accent-fg: #FFFFFF;
+  --pub-accent-text: #B91C1C;
+  --pub-accent-soft: #FEF2F2;
+  --pub-accent-border: #FECACA;
+}
+
+.gf-pub-page[data-accent="emerald"] {
+  --pub-accent: #047857;
+  --pub-accent-hover: #065F46;
+  --pub-accent-fg: #FFFFFF;
+  --pub-accent-text: #047857;
+  --pub-accent-soft: #ECFDF5;
+  --pub-accent-border: #A7F3D0;
+}
+
+.gf-pub-page[data-accent="violet"] {
+  --pub-accent: #6D28D9;
+  --pub-accent-hover: #5B21B6;
+  --pub-accent-fg: #FFFFFF;
+  --pub-accent-text: #6D28D9;
+  --pub-accent-soft: #F5F3FF;
+  --pub-accent-border: #DDD6FE;
+}
+
+.gf-pub-page[data-accent="amber"] {
+  --pub-accent: #B45309;
+  --pub-accent-hover: #92400E;
+  --pub-accent-fg: #FFFFFF;
+  --pub-accent-text: #B45309;
+  --pub-accent-soft: #FFFBEB;
+  --pub-accent-border: #FDE68A;
+}
+
+.gf-pub-page[data-accent="slate"] {
+  --pub-accent: #1E293B;
+  --pub-accent-hover: #0F172A;
+  --pub-accent-fg: #FFFFFF;
+  --pub-accent-text: #1E293B;
+  --pub-accent-soft: #F1F5F9;
+  --pub-accent-border: #CBD5E1;
+}
+
+.gf-pub-page .btn-primary {
+  background: var(--pub-accent);
+  border-color: var(--pub-accent);
+  color: var(--pub-accent-fg);
+}
+
+.gf-pub-page .btn-primary:hover {
+  background: var(--pub-accent-hover);
+  border-color: var(--pub-accent-hover);
+  color: var(--pub-accent-fg);
+}
+
+.gf-pub-page .badge-quote {
+  background: var(--pub-accent-soft);
+  color: var(--pub-accent-text);
 }
 
 .gf-pub-shell {
@@ -47,9 +127,9 @@
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: #EFF6FF;
-  border: 1px solid #DBEAFE;
-  color: #2563EB;
+  background: var(--pub-accent-soft);
+  border: 1px solid var(--pub-accent-border);
+  color: var(--pub-accent-text);
   font-size: 1.05rem;
   font-weight: 800;
   display: grid;
@@ -87,8 +167,8 @@
 }
 
 .gf-pub-approve-card {
-  background: #EFF6FF;
-  border: 1px solid #BFDBFE;
+  background: var(--pub-accent-soft);
+  border: 1px solid var(--pub-accent-border);
   border-radius: 14px;
   padding: 16px 20px;
   display: flex;

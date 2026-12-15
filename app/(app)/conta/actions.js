@@ -10,6 +10,7 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { normalizePixKey } from "@/lib/pix";
 import { newRecoveryCode, normalizeRecoveryCode } from "@/lib/recovery";
 import { canManageCompany } from "@/lib/roles";
+import { normalizeThemeAccent, normalizeThemeMode } from "@/lib/themes";
 
 const MAX_LOGO_BYTES = 2_000_000;
 const LOGO_TYPES = new Set(["image/jpeg", "image/png"]);
@@ -261,4 +262,33 @@ export async function saveCompanyPix(formData) {
   revalidatePath("/conta");
   revalidatePath("/pedidos");
   redirect("/conta?ok=pix#pix");
+}
+
+// Salva a aparência e o tema da empresa (somente dono).
+export async function saveCompanyTheme(formData) {
+  const user = await requireUser();
+  const id = parseId(formData.get("id"));
+
+  if (!(await ownCompany(user.id, id))) redirect("/conta?erro=empresa");
+  if (!(await canManageCompany(user.id, id))) redirect("/conta?erro=dono");
+
+  const themeMode = normalizeThemeMode(formData.get("theme_mode"));
+  const themeAccent = normalizeThemeAccent(formData.get("theme_accent"));
+
+  await run(
+    `UPDATE companies
+        SET theme_mode = ?,
+            theme_accent = ?,
+            updated_at = datetime('now')
+      WHERE id = ?`,
+    [themeMode, themeAccent, id],
+  );
+
+  revalidatePath("/", "layout");
+  revalidatePath("/conta");
+  revalidatePath("/pedidos");
+  revalidatePath("/catalogo");
+  revalidatePath("/clientes");
+  revalidatePath("/relatorios");
+  redirect("/conta?ok=tema#tema");
 }
