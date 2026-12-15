@@ -12,6 +12,7 @@ import {
 import CompanyForm from "./company-form";
 import PixForm from "./pix-form";
 import RecoveryForm from "./recovery-form";
+import ThemeForm from "./theme-form";
 
 export const metadata = { title: "Conta — Gumô Flow" };
 
@@ -30,6 +31,7 @@ const OKS = {
   arquivada: "Empresa arquivada. Os dados continuam guardados.",
   restaurada: "Empresa de volta à lista.",
   pix: "Configuração de Pix salva.",
+  tema: "Tema da empresa salvo.",
 };
 
 export default async function AccountPage({ searchParams }) {
@@ -186,6 +188,23 @@ export default async function AccountPage({ searchParams }) {
             name={active.name}
             hasLogo={active.hasLogo}
             version={active.version}
+          />
+        </section>
+      )}
+
+      {active && canManage && (
+        <section className="card" id="tema">
+          <h2>Aparência e tema</h2>
+          <p className="muted small">
+            Personalize o modo (claro ou escuro) e a cor de destaque do painel. A cor escolhida
+            também acompanha a página pública dos pedidos enviados ao cliente.
+          </p>
+
+          <ThemeForm
+            key={`theme-${active.id}-${active.themeMode}-${active.themeAccent}`}
+            id={active.id}
+            initialMode={active.themeMode}
+            initialAccent={active.themeAccent}
           />
         </section>
       )}

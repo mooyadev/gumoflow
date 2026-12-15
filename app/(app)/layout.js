@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { getActiveCompany, listCompanies } from "@/lib/company";
 import { get } from "@/lib/db";
 import { getCompanyRole } from "@/lib/roles";
+import { resolveCompanyTheme } from "@/lib/themes";
+import { BrandLogo } from "./brand-logo";
 import { setActiveCompany } from "./conta/actions";
 import { NavLinks } from "./nav";
 import { SidebarNav } from "./sidebar-nav";
@@ -23,6 +25,7 @@ export default async function AppLayout({ children }) {
   const user = await requireUser();
   const companies = await listCompanies(user.id);
   const company = await getActiveCompany(user.id);
+  const { mode: themeMode, accent: themeAccent } = resolveCompanyTheme(company);
   const canReport = company ? (await getCompanyRole(user, company.id)) === "dono" : false;
   const logoUrl = company?.hasLogo
     ? `/empresa/logo?v=${encodeURIComponent(company.version)}`
@@ -50,17 +53,16 @@ export default async function AppLayout({ children }) {
     company && (!company.name || company.name.trim().toLowerCase() === "minha empresa");
 
   return (
-    <div className="app gf-app-v2">
+    <div
+      id="gf-app-root"
+      className="app gf-app-v2"
+      data-theme={themeMode}
+      data-accent={themeAccent}
+    >
       <aside className="sidebar gf-sidebar-v2">
         <div className="gf-side-top">
-          <Link href="/pedidos" className="brand">
-            <img
-              src="/logo-horizontal-claro.svg"
-              alt="Gumô Flow"
-              className="brand-img"
-              width={146}
-              height={32}
-            />
+          <Link href="/pedidos" className="brand gf-brand-mark">
+            <BrandLogo className="brand-img" width={146} height={32} maskId="gumoCutSide" />
           </Link>
 
           {company && (
@@ -193,14 +195,8 @@ export default async function AppLayout({ children }) {
       <div className="content">
         <header className="topbar">
           <div className="topbar-inner">
-            <Link href="/pedidos" className="brand">
-              <img
-                src="/logo-horizontal-claro.svg"
-                alt="Gumô Flow"
-                className="brand-img"
-                width={134}
-                height={30}
-              />
+            <Link href="/pedidos" className="brand gf-brand-mark">
+              <BrandLogo className="brand-img" width={134} height={30} maskId="gumoCutTop" />
             </Link>
 
             <div className="topbar-user">

@@ -3,6 +3,7 @@ import { all, get } from "@/lib/db";
 import { brl, formatDateTime, orderNumber } from "@/lib/format";
 import { generatePixQr, normalizePixText, shouldShowPixForOrder } from "@/lib/pix";
 import { STATUS } from "@/lib/status";
+import { normalizeThemeAccent } from "@/lib/themes";
 import { ApproveQuoteForm, CopyPixButton } from "./public-actions";
 import "./public.css";
 
@@ -33,6 +34,7 @@ export default async function PublicOrderPage({ params, searchParams }) {
             o.share_token, o.company_id,
             c.name AS client_name,
             co.name AS company_name, co.mime AS company_mime, co.logo AS company_logo,
+            co.theme_accent,
             co.pix_enabled, co.pix_key, co.pix_name, co.pix_city, co.pix_on_quote
        FROM orders o
        JOIN clients c ON c.id = o.client_id
@@ -57,6 +59,7 @@ export default async function PublicOrderPage({ params, searchParams }) {
   const pdfModel = order.status === "orcamento" ? "orcamento" : "pedido";
   const logoSrc = bytesToDataUrl(order.company_logo, order.company_mime);
   const companyDisplay = order.company_name?.trim() || "Gumô Flow";
+  const themeAccent = normalizeThemeAccent(order.theme_accent);
 
   let pixData = null;
   if (shouldShowPixForOrder(order, order.status)) {
@@ -77,7 +80,7 @@ export default async function PublicOrderPage({ params, searchParams }) {
   }
 
   return (
-    <div className="gf-pub-page">
+    <div className="gf-pub-page" data-accent={themeAccent}>
       <main className="gf-pub-shell">
         {/* Cabeçalho da Empresa + Pedido */}
         <header className="gf-pub-header">
