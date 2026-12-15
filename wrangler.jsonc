@@ -10,6 +10,9 @@
   "placement": {
     "mode": "smart"
   },
+  "vars": {
+    "GOOGLE_CLIENT_ID": "1022912520504-36bg4vlpcbrr48kh4veilhc2pp2uqn18.apps.googleusercontent.com"
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
