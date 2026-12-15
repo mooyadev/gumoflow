@@ -1,13 +1,13 @@
 /* =========================================================================
-   GUMÔ FLOW — UPGRADE UI/UX v2.8 (PALETA H2 CLARO — REFINAMENTO RIGOROSO)
-   - Container fluido até 1440px (elimina vazio morto em monitores Full HD)
-   - KPIs tipográficos (Plus Jakarta Sans + tabular-nums + ícone em badge)
-   - Trilha única de filtros (segmented control — sem briga com o CTA azul)
-   - Tabela com alinhamento estrito à direita em Total/Ações e sem borda dupla
+   GUMÔ FLOW — UPGRADE UI/UX v2.8.1 (FULL-WIDTH FLUIDO — ZERO VAZIO MORTO)
+   - Ocupa 100% da área útil ao lado da sidebar (com respiro lateral 36px)
+   - Limite apenas em ultrawide (>1920px) centralizado
    ========================================================================= */
 
 .gf-app-v2 {
   background-color: #F7F8FC;
+  width: 100% !important;
+  max-width: none !important;
 }
 
 .gf-app-v2 .sidebar {
@@ -20,14 +20,17 @@
   min-height: 100dvh;
   min-width: 0;
   flex: 1;
+  width: 100% !important;
+  max-width: none !important;
 }
 
 @media (min-width: 861px) {
   .gf-app-v2 .shell {
-    max-width: 1440px !important;
+    max-width: 1840px !important;
     width: 100% !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
     padding: 32px 40px 56px !important;
+    box-sizing: border-box !important;
   }
 }
 
@@ -276,7 +279,7 @@
 
 .gf-search-wrap {
   position: relative;
-  width: 268px;
+  width: 280px;
   max-width: 100%;
   flex-shrink: 0;
 }
