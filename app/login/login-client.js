@@ -36,7 +36,7 @@ export function LoginClient({ loginAction, errorCode, okCode }) {
   const [passVal, setPassVal] = useState("");
   const [emailErr, setEmailErr] = useState("");
   const [passErr, setPassErr] = useState("");
-  const [submitting, setSubmitting] = useState(null); // "google" | "email" | null
+  const [submitting, setSubmitting] = useState(null);
   const [legalKey, setLegalKey] = useState(null);
 
   const emailInputRef = useRef(null);
@@ -53,7 +53,7 @@ export function LoginClient({ loginAction, errorCode, okCode }) {
 
   useEffect(() => {
     if (emailOpen && emailInputRef.current) {
-      const t = window.setTimeout(() => emailInputRef.current?.focus(), 140);
+      const t = window.setTimeout(() => emailInputRef.current?.focus(), 160);
       return () => window.clearTimeout(t);
     }
   }, [emailOpen]);
@@ -282,12 +282,11 @@ export function LoginClient({ loginAction, errorCode, okCode }) {
 
   return (
     <div className="gf-login-root">
-      <div className="page-shell">
-        <main className="auth-card" aria-labelledby="loginTitle">
-          {/* Coluna Esquerda (Desktop) / Inferior (Mobile) */}
-          <section className="form-panel">
-            <div className="desktop-brand-bar" aria-label="Gumô Flow">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570 138" role="img" aria-label="Gumô Flow">
+      <main className="split-page">
+        {/* ESQUERDA (DESKTOP) / INFERIOR (MOBILE): ACESSO LIMPO GUMÔ FLOW */}
+        <section className="form-column" aria-labelledby="loginTitle">
+          <header className="top-brand-bar" aria-label="Gumô Flow">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570 138" role="img" aria-label="Gumô Flow">
           <defs>
             <mask id="oCutLightTop" maskUnits="userSpaceOnUse" x="0" y="0" width="570" height="138">
               <rect x="0" y="0" width="570" height="138" fill="white" />
@@ -312,226 +311,216 @@ export function LoginClient({ loginAction, errorCode, okCode }) {
           <path d="M328 -12Q252 -12 190.0 24.5Q128 61 91.5 124.5Q55 188 55 269Q55 349 91.0 412.0Q127 475 188.5 511.5Q250 548 328 548Q406 548 467.5 512.0Q529 476 564.5 413.0Q600 350 600 269Q600 187 563.0 123.5Q526 60 464.5 24.0Q403 -12 328 -12ZM328 63Q382 63 425.5 90.0Q469 117 494.5 164.0Q520 211 520 269Q520 327 494.5 373.0Q469 419 425.5 446.0Q382 473 328 473Q274 473 230.5 446.0Q187 419 161.0 373.0Q135 327 135 269Q135 211 161.0 164.0Q187 117 230.5 90.0Q274 63 328 63Z" fill="#09090F" transform="translate(436.32,98.31) scale(0.076000,-0.076000)" />
           <path d="M195 0 11 536H96L248 67H218L361 536H436L579 67H549L702 536H786L602 0H527L388 459H409L270 0Z" fill="#09090F" transform="translate(485.60,98.31) scale(0.076000,-0.076000)" />
         </svg>
+          </header>
+
+          <div className="form-center">
+            <div className="eyebrow-pill">
+              <span className="eyebrow-dot" aria-hidden="true" />
+              <span>Acesso rápido</span>
             </div>
 
-            <div className="form-inner">
-              <div className="login-view">
-                <span className="kicker-tag">
-                  <span className="kicker-dot" aria-hidden="true" />
-                  Acesso rápido
+            <h1 id="loginTitle" className="auth-heading">
+              Bem-vindo de volta!
+            </h1>
+
+            {serverError && (
+              <p className="gf-banner gf-banner--error" role="alert">
+                {serverError}
+              </p>
+            )}
+            {serverOk && (
+              <p className="gf-banner gf-banner--ok" role="status">
+                {serverOk}
+              </p>
+            )}
+
+            <div className="actions-stack">
+              <button
+                type="button"
+                className={`auth-btn${lastMethod === "google" ? " is-last-used" : ""}${submitting === "google" ? " is-loading" : ""}`}
+                onClick={handleGoogleLogin}
+                disabled={submitting !== null}
+                aria-busy={submitting === "google"}
+              >
+                <span className="spinner" aria-hidden="true" />
+                <span className="btn-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20">
+                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.88z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z" />
+                    <path fill="#FBBC05" d="M5.28 14.28A7.21 7.21 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4-3.1z" />
+                    <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z" />
+                  </svg>
                 </span>
+                <span className="btn-label">
+                  {submitting === "google" ? "Conectando ao Google..." : "Continuar com o Google"}
+                </span>
+                <span className="last-used-badge" aria-label="Último método usado">
+                  Último usado
+                </span>
+              </button>
 
-                <h1 id="loginTitle" className="auth-heading">
-                  Bem-vindo de volta!
-                </h1>
+              <button
+                type="button"
+                className={`auth-btn auth-btn--email-trigger${lastMethod === "email" ? " is-last-used" : ""}`}
+                aria-expanded={emailOpen}
+                aria-controls="emailDisclosure"
+                onClick={() => setEmailOpen((v) => !v)}
+                disabled={submitting !== null}
+              >
+                <span className="btn-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                    <path d="M4 7l8 6 8-6" />
+                  </svg>
+                </span>
+                <span className="btn-label">Continuar com e-mail</span>
+                <span className="last-used-badge" aria-label="Último método usado">
+                  Último usado
+                </span>
+                <svg className="btn-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </button>
+            </div>
 
-                {serverError && (
-                  <p className="gf-banner gf-banner--error" role="alert">
-                    {serverError}
-                  </p>
-                )}
-                {serverOk && (
-                  <p className="gf-banner gf-banner--ok" role="status">
-                    {serverOk}
-                  </p>
-                )}
+            <div id="emailDisclosure" className={`email-disclosure${emailOpen ? " is-open" : ""}`} aria-hidden={!emailOpen}>
+              <div className="email-disclosure-inner">
+                <form action={loginAction} onSubmit={handleEmailSubmit} className="email-form" noValidate>
+                  <div className="field">
+                    <label htmlFor="emailInput" className="field-label">E-mail</label>
+                    <input
+                      ref={emailInputRef}
+                      id="emailInput"
+                      name="email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      placeholder="voce@empresa.com.br"
+                      className="field-input"
+                      value={emailVal}
+                      onChange={(e) => {
+                        setEmailVal(e.target.value);
+                        if (emailErr) setEmailErr("");
+                      }}
+                      aria-invalid={Boolean(emailErr)}
+                      aria-describedby="emailError"
+                      required
+                    />
+                    <p id="emailError" className={`field-error${emailErr ? " is-visible" : ""}`} role="alert">
+                      {emailErr}
+                    </p>
+                  </div>
 
-                <div className="auth-stack">
-                  <button
-                    type="button"
-                    className={`auth-btn${lastMethod === "google" ? " is-last-used" : ""}`}
-                    onClick={handleGoogleLogin}
-                    disabled={submitting !== null}
-                    aria-busy={submitting === "google"}
-                  >
-                    {submitting === "google" ? (
-                      <>
-                        <span className="spinner" aria-hidden="true" />
-                        Conectando ao Google...
-                      </>
-                    ) : (
-                      <>
-                        <span className="btn-icon" aria-hidden="true">
-                          <svg viewBox="0 0 24 24" width="20" height="20">
-                            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z" />
-                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24Z" />
-                            <path fill="#FBBC05" d="M5.29 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.29a12 12 0 0 0 0 10.8l4-3.1Z" />
-                            <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.6l4 3.1C6.23 6.86 8.88 4.75 12 4.75Z" />
-                          </svg>
-                        </span>
-                        <span className="btn-label">Continuar com o Google</span>
-                        {lastMethod === "google" && (
-                          <span className="last-used-pill">Último usado</span>
-                        )}
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`auth-btn${lastMethod === "email" ? " is-last-used" : ""}`}
-                    aria-expanded={emailOpen}
-                    aria-controls="emailDrawer"
-                    onClick={() => setEmailOpen((v) => !v)}
-                    disabled={submitting !== null}
-                  >
-                    <span className="btn-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="3" y="5" width="18" height="14" rx="2.5" />
-                        <path d="m4 7 8 6 8-6" />
-                      </svg>
-                    </span>
-                    <span className="btn-label">Continuar com e-mail</span>
-                    {lastMethod === "email" && (
-                      <span className="last-used-pill">Último usado</span>
-                    )}
-                    <svg className="btn-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
-                </div>
-
-                {/* Formulário de e-mail conectado à Server Action real */}
-                <div id="emailDrawer" className={`email-drawer${emailOpen ? " is-open" : ""}`} aria-hidden={!emailOpen}>
-                  <div className="email-drawer-inner">
-                    <form action={loginAction} onSubmit={handleEmailSubmit} className="email-form" noValidate>
-                      <div className="field-group">
-                        <label htmlFor="emailInput" className="field-label">E-mail</label>
-                        <input
-                          ref={emailInputRef}
-                          id="emailInput"
-                          name="email"
-                          type="email"
-                          className="field-input"
-                          placeholder="voce@empresa.com.br"
-                          autoComplete="email"
-                          inputMode="email"
-                          value={emailVal}
-                          onChange={(e) => {
-                            setEmailVal(e.target.value);
-                            if (emailErr) setEmailErr("");
-                          }}
-                          aria-invalid={Boolean(emailErr)}
-                          required
-                        />
-                        <p className={`field-error${emailErr ? " is-visible" : ""}`} role="alert">
-                          {emailErr}
-                        </p>
-                      </div>
-
-                      <div className="field-group">
-                        <label htmlFor="passwordInput" className="field-label">Senha</label>
-                        <div className="password-wrap">
-                          <input
-                            ref={passInputRef}
-                            id="passwordInput"
-                            name="password"
-                            type={showPassword ? "text" : "password"}
-                            className="field-input"
-                            placeholder="Sua senha"
-                            autoComplete="current-password"
-                            value={passVal}
-                            onChange={(e) => {
-                              setPassVal(e.target.value);
-                              if (passErr) setPassErr("");
-                            }}
-                            aria-invalid={Boolean(passErr)}
-                            required
-                          />
-                          <button
-                            type="button"
-                            className="toggle-password"
-                            aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                            aria-pressed={showPassword}
-                            onClick={() => setShowPassword((v) => !v)}
-                          >
-                            {!showPassword ? (
-                              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
-                                <path d="M8.8 6.4 12 4.2l3.2 2.2" stroke="var(--flow-blue)" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-                                <path d="M2.5 13c1.9-3.6 5.4-5.5 9.5-5.5s7.6 1.9 9.5 5.5c-1.9 3.6-5.4 5.5-9.5 5.5S4.4 16.6 2.5 13Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                                <circle cx="12" cy="13" r="2.7" fill="var(--flow-blue)" />
-                              </svg>
-                            ) : (
-                              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
-                                <path d="M8.8 6.4 12 4.2l3.2 2.2" stroke="var(--flow-blue)" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" opacity="0.55" />
-                                <path d="M2.5 13c1.9-3.6 5.4-5.5 9.5-5.5s7.6 1.9 9.5 5.5c-1.9 3.6-5.4 5.5-9.5 5.5S4.4 16.6 2.5 13Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                                <path d="M4.5 19.5 19.5 4.5" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                        <p className={`field-error${passErr ? " is-visible" : ""}`} role="alert">
-                          {passErr}
-                        </p>
-                      </div>
-
-                      <div className="form-options-row">
-                        <span className="checkbox-label" style={{ color: "var(--ink-secondary)", fontSize: "0.8125rem" }}>
-                          Sessão segura por 30 dias
-                        </span>
-                        <Link href="/recuperar" className="text-link">
-                          Esqueci minha senha
-                        </Link>
-                      </div>
-
+                  <div className="field">
+                    <label htmlFor="passwordInput" className="field-label">Senha</label>
+                    <div className="input-wrap">
+                      <input
+                        ref={passInputRef}
+                        id="passwordInput"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="current-password"
+                        placeholder="Sua senha"
+                        className="field-input field-input--password"
+                        value={passVal}
+                        onChange={(e) => {
+                          setPassVal(e.target.value);
+                          if (passErr) setPassErr("");
+                        }}
+                        aria-invalid={Boolean(passErr)}
+                        aria-describedby="passwordError"
+                        required
+                      />
                       <button
-                        type="submit"
-                        className="primary-submit"
-                        disabled={submitting !== null}
-                        aria-busy={submitting === "email"}
+                        type="button"
+                        className="eye-toggle"
+                        aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                        aria-pressed={showPassword}
+                        onClick={() => setShowPassword((v) => !v)}
                       >
-                        {submitting === "email" ? (
-                          <>
-                            <span className="spinner" aria-hidden="true" />
-                            Entrando...
-                          </>
+                        {!showPassword ? (
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+                            <path d="M7.5 8.5L12 5.2L16.5 8.5" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M12 10.5C9.24 10.5 7 12.74 7 15.5C7 18.26 9.24 20.5 12 20.5C14.76 20.5 17 18.26 17 15.5C17 12.74 14.76 10.5 12 10.5Z" stroke="currentColor" strokeWidth="1.8" />
+                            <line x1="12" y1="9.2" x2="12" y2="12.2" stroke="#FFFFFF" strokeWidth="2.2" />
+                            <circle cx="12" cy="15.5" r="1.8" fill="currentColor" />
+                          </svg>
                         ) : (
-                          "Entrar no Gumô Flow"
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+                            <path d="M7.5 8.5L12 5.2L16.5 8.5" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d="M7 15.5C7 18.26 9.24 20.5 12 20.5C14.76 20.5 17 18.26 17 15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                            <line x1="5" y1="19" x2="19" y2="11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                          </svg>
                         )}
                       </button>
-                    </form>
+                    </div>
+                    <p id="passwordError" className={`field-error${passErr ? " is-visible" : ""}`} role="alert">
+                      {passErr}
+                    </p>
                   </div>
-                </div>
+
+                  <div className="form-row">
+                    <span className="checkbox-label" style={{ cursor: "default" }}>
+                      Sessão segura por 30 dias
+                    </span>
+                    <Link href="/recuperar" className="text-link">
+                      Esqueceu a senha?
+                    </Link>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className={`auth-btn auth-btn--primary${submitting === "email" ? " is-loading" : ""}`}
+                    disabled={submitting !== null}
+                    aria-busy={submitting === "email"}
+                  >
+                    <span className="spinner" aria-hidden="true" />
+                    <span className="btn-label">
+                      {submitting === "email" ? "Entrando..." : "Entrar na minha conta"}
+                    </span>
+                  </button>
+                </form>
               </div>
-
-              <footer className="legal-footer" aria-label="Links legais">
-                <button type="button" className="legal-link" onClick={() => setLegalKey("privacidade")}>
-                  Política de privacidade
-                </button>
-                <span className="legal-dot" aria-hidden="true" />
-                <button type="button" className="legal-link" onClick={() => setLegalKey("termos")}>
-                  Termos de uso
-                </button>
-              </footer>
             </div>
+          </div>
 
-            <div className="desktop-copyright">
-              © 2026 Gumô Flow · Gumô Vibe Tech
+          <footer className="legal-footer" aria-label="Informações legais">
+            <span className="legal-copy-brand">© 2026 Gumô Flow</span>
+            <div className="legal-links-group">
+              <button type="button" className="legal-link" onClick={() => setLegalKey("privacidade")}>
+                Política de privacidade
+              </button>
+              <span className="legal-dot" aria-hidden="true">•</span>
+              <button type="button" className="legal-link" onClick={() => setLegalKey("termos")}>
+                Termos de uso
+              </button>
             </div>
-          </section>
+          </footer>
+        </section>
 
-          {/* Coluna Direita (Desktop) / Topo (Mobile): Palco Cinético + 04A + Slogan */}
-          <aside className="art-panel" aria-label="Identidade visual Gumô Flow">
-            <div
-              ref={stageRef}
-              className="logo-stage"
-              role="button"
-              tabIndex={0}
-              onClick={handleReplayStage}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  handleReplayStage();
-                }
-              }}
-              title="Toque para rever a animação da marca"
-            >
-              <canvas ref={canvasRef} className="flow-canvas" aria-hidden="true" />
-              <div className="ambient-glow" aria-hidden="true" />
-              <div className="kinetic-vignette" aria-hidden="true" />
+        {/* DIREITA (DESKTOP) / TOPO (MOBILE): PALCO ANIMADO + SLOGAN EDITORIAL */}
+        <section className="stage-column" aria-label="Animação da marca Gumô Flow">
+          <div
+            ref={stageRef}
+            className="logo-stage"
+            role="button"
+            tabIndex={0}
+            onClick={handleReplayStage}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleReplayStage();
+              }
+            }}
+            title="Clique para assistir à construção da marca novamente"
+          >
+            <canvas ref={canvasRef} className="art-canvas" aria-hidden="true" />
+            <div className="art-vignette" aria-hidden="true" />
 
-              <div className="stage-center">
-                <svg className="gumo-kinetic-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570 138" role="img" aria-label="Gumô Flow">
+            <div className="stage-top-spacer" aria-hidden="true" />
+
+            <div className="stage-hero-center">
+              <svg className="gumo-kinetic-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570 138" role="img" aria-label="Gumô Flow">
             <defs>
               <mask id="oCutStory" maskUnits="userSpaceOnUse" x="0" y="0" width="570" height="138">
                 <rect x="0" y="0" width="570" height="138" fill="white" />
@@ -543,9 +532,9 @@ export function LoginClient({ loginAction, errorCode, okCode }) {
               </clipPath>
 
               <linearGradient id="storyShimmer" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
-                <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.72" />
-                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
+                <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.72" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
               </linearGradient>
 
               <clipPath id="clipStoryL">
@@ -555,7 +544,7 @@ export function LoginClient({ loginAction, errorCode, okCode }) {
 
             <g className="story-symbol-mover">
               <g transform="translate(24.00,24.00) scale(0.9000)">
-                <circle className="story-blueprint" cx="50" cy="50" r="46" fill="none" stroke="#60A5FA" strokeWidth="1" stroke-dasharray="290" />
+                <circle className="story-blueprint" cx="50" cy="50" r="46" fill="none" stroke="#60A5FA" strokeWidth="1" strokeDasharray="290" />
                 <circle className="story-snap-ring" cx="50" cy="50" r="46" fill="none" stroke="#3B82F6" />
 
                 <path className="story-piece-1" d="M 0 45.50 A 45.50 45.50 0 0 1 45.50 0 L 45.50 18.50 A 27.00 27.00 0 0 0 18.50 45.50 Z" fill="#FFFFFF" />
@@ -589,23 +578,28 @@ export function LoginClient({ loginAction, errorCode, okCode }) {
             <circle className="story-o-spark" cx="336.71" cy="48" r="14" fill="none" stroke="#60A5FA" strokeWidth="1.6" />
             <polygon className="story-chevron" points="320.98,50.35 336.71,39.33 352.45,50.35 352.45,56.34 336.71,47.31 320.98,56.34" fill="#2563EB" />
           </svg>
-                <p className="replay-hint">Toque na cena para rever</p>
-              </div>
+            </div>
 
+            <div className="stage-bottom-copy">
               <div className="slogan-block">
                 <p className="slogan-kicker">Gestão comercial em fluxo</p>
                 <h2 className="slogan-headline">
-                  Mais velocidade.
-                  <span>Menos retrabalho.</span>
+                  Mais ritmo.<br />
+                  <span>Menos atrito nas vendas.</span>
                 </h2>
                 <p className="slogan-sub">
-                  Orçamentos, catálogo e pedidos em um só lugar — direto do celular.
+                  Pedidos, catálogo e cobrança no WhatsApp em um só lugar — do primeiro contato ao fechamento.
                 </p>
               </div>
+
+              <div className="stage-meta-bar">
+                <span className="stage-meta-tagline">Feito para quem vende todos os dias.</span>
+                <span className="stage-replay-chip">Toque na cena para rever</span>
+              </div>
             </div>
-          </aside>
-        </main>
-      </div>
+          </div>
+        </section>
+      </main>
 
       {/* Modal Legal */}
       <div
@@ -625,11 +619,11 @@ export function LoginClient({ loginAction, errorCode, okCode }) {
             <button
               type="button"
               className="modal-close"
-              aria-label="Fechar janela"
+              aria-label="Fechar"
               onClick={() => setLegalKey(null)}
             >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M18 6 6 18M6 6l12 12" />
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M18 6L6 18M6 6l12 12" />
               </svg>
             </button>
           </div>
