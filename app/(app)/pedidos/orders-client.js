@@ -1,7 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useFormStatus } from "react-dom";
 import Link from "next/link";
+import { changeStatus } from "./actions";
+
+const NEXT_ACTION_LABEL = {
+  aprovado: "Aprovar",
+  separacao: "Separar",
+  enviado: "Enviar",
+  entregue: "Entregar",
+};
 
 function formatBRLParts(cents) {
   const value = (Number(cents || 0) / 100).toFixed(2);
@@ -21,6 +30,88 @@ function getInitials(name) {
     .map((p) => p[0])
     .join("")
     .toUpperCase();
+}
+
+function AdvanceSubmitButton({ nextKey, nextLabel }) {
+  const { pending } = useFormStatus();
+  const actionText = NEXT_ACTION_LABEL[nextKey] ?? nextLabel;
+  const title =
+    nextKey === "separacao"
+      ? "Avançar para Separação (baixa de estoque)"
+      : `Avançar para ${nextLabel}`;
+
+  return (
+    <button
+      type="submit"
+      className="gf-act-btn gf-act-advance"
+      disabled={pending}
+      title={title}
+      aria-label={title}
+    >
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <polyline points="9 18 15 12 9 6" />
+      </svg>
+      {pending ? "…" : actionText}
+    </button>
+  );
+}
+
+function AdvanceStatusForm({ orderId, nextKey, nextLabel }) {
+  return (
+    <form action={changeStatus} className="gf-inline-form">
+      <input type="hidden" name="orderId" value={orderId} />
+      <input type="hidden" name="status" value={nextKey} />
+      <input type="hidden" name="returnTo" value="/pedidos" />
+      <AdvanceSubmitButton nextKey={nextKey} nextLabel={nextLabel} />
+    </form>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </svg>
+  );
+}
+
+function PdfIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+    </svg>
+  );
 }
 
 export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
@@ -240,90 +331,149 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
       ) : (
         <>
           <div className="gf-table-card only-desktop">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th style={{ width: "96px" }}>Nº</th>
-                  <th>Cliente</th>
-                  <th style={{ width: "136px" }}>Data</th>
-                  <th style={{ width: "152px" }}>Status</th>
-                  <th className="right" style={{ width: "148px" }}>Total</th>
-                  <th className="right" style={{ width: "184px" }}>Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((row) => {
-                  const st = statusMap[row.status] || { label: row.status, cls: "" };
-                  const pdfModel = row.status === "orcamento" ? "orcamento" : "pedido";
-                  const itemText = row.itemsCount === 1 ? "1 item" : `${row.itemsCount} itens`;
-                  return (
-                    <tr key={row.id}>
-                      <td className="mono muted">#{row.numberFormatted}</td>
-                      <td>
-                        <div className="gf-client-cell">
-                          <span className="gf-client-av" aria-hidden="true">
-                            {getInitials(row.clientName)}
-                          </span>
-                          <div>
-                            <Link href={`/pedidos/${row.id}`} className="gf-client-name">
-                              {row.clientName}
-                            </Link>
-                            <span className="gf-client-sub">{itemText}</span>
+            <div className="gf-table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th style={{ width: "88px" }}>Nº</th>
+                    <th>Cliente</th>
+                    <th style={{ width: "120px" }}>Data</th>
+                    <th style={{ width: "136px" }}>Status</th>
+                    <th className="right" style={{ width: "136px" }}>Total</th>
+                    <th className="right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((row) => {
+                    const st = statusMap[row.status] || { label: row.status, cls: "" };
+                    const nextSt = row.nextStatusKey ? statusMap[row.nextStatusKey] : null;
+                    const pdfModel = row.status === "orcamento" ? "orcamento" : "pedido";
+                    const itemText = row.itemsCount === 1 ? "1 item" : `${row.itemsCount} itens`;
+                    return (
+                      <tr key={row.id}>
+                        <td className="mono muted">#{row.numberFormatted}</td>
+                        <td>
+                          <div className="gf-client-cell">
+                            <span className="gf-client-av" aria-hidden="true">
+                              {getInitials(row.clientName)}
+                            </span>
+                            <div>
+                              <Link href={`/pedidos/${row.id}`} className="gf-client-name">
+                                {row.clientName}
+                              </Link>
+                              <span className="gf-client-sub">{itemText}</span>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="muted mono">{row.dateFormatted}</td>
-                      <td>
-                        <span className={`badge ${st.cls}`}>{st.label}</span>
-                      </td>
-                      <td className="right gf-total-cell">{formatBRL(row.totalCents)}</td>
-                      <td className="right">
-                        <div className="gf-row-actions">
-                          <a
-                            href={`/pedidos/${row.id}/pdf?modelo=${pdfModel}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="gf-act-btn"
-                            title="Abrir PDF"
-                          >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                              <polyline points="14 2 14 8 20 8" />
-                            </svg>
-                            PDF
-                          </a>
-                          <Link href={`/pedidos/${row.id}`} className="gf-act-open">
-                            Abrir
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <path d="m9 18 6-6-6-6" />
-                            </svg>
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="muted mono">{row.dateFormatted}</td>
+                        <td>
+                          <span className={`badge ${st.cls}`}>{st.label}</span>
+                        </td>
+                        <td className="right gf-total-cell">{formatBRL(row.totalCents)}</td>
+                        <td className="right">
+                          <div className="gf-row-actions">
+                            {nextSt && (
+                              <AdvanceStatusForm
+                                orderId={row.id}
+                                nextKey={row.nextStatusKey}
+                                nextLabel={nextSt.label}
+                              />
+                            )}
+                            <a
+                              href={row.whatsappUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="gf-act-btn gf-act-wa"
+                              title={
+                                row.hasPhone
+                                  ? "Enviar no WhatsApp do cliente"
+                                  : "Abrir WhatsApp para escolher o contato"
+                              }
+                            >
+                              <WhatsAppIcon />
+                              WhatsApp
+                            </a>
+                            <a
+                              href={`/pedidos/${row.id}/pdf?modelo=${pdfModel}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="gf-act-btn"
+                              title="Abrir PDF"
+                            >
+                              <PdfIcon />
+                              PDF
+                            </a>
+                            <Link href={`/pedidos/${row.id}`} className="gf-act-open">
+                              Abrir
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="m9 18 6-6-6-6" />
+                              </svg>
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="only-mobile list">
             {filtered.map((row) => {
               const st = statusMap[row.status] || { label: row.status, cls: "" };
+              const nextSt = row.nextStatusKey ? statusMap[row.nextStatusKey] : null;
+              const pdfModel = row.status === "orcamento" ? "orcamento" : "pedido";
               return (
-                <Link key={row.id} href={`/pedidos/${row.id}`} className="card row-card">
-                  <div className="row-between">
-                    <span className="mono muted">#{row.numberFormatted}</span>
-                    <span className={`badge ${st.cls}`}>{st.label}</span>
+                <article key={row.id} className="card row-card gf-mobile-order-card">
+                  <Link href={`/pedidos/${row.id}`} className="gf-mobile-order-main">
+                    <div className="row-between">
+                      <span className="mono muted">#{row.numberFormatted}</span>
+                      <span className={`badge ${st.cls}`}>{st.label}</span>
+                    </div>
+                    <div className="row-between">
+                      <strong>{row.clientName}</strong>
+                      <span className="gf-total-cell">{formatBRL(row.totalCents)}</span>
+                    </div>
+                    <span className="muted small">
+                      {row.dateFormatted} · {row.itemsCount === 1 ? "1 item" : `${row.itemsCount} itens`}
+                    </span>
+                  </Link>
+
+                  <div className="gf-mobile-order-actions">
+                    <a
+                      href={`/pedidos/${row.id}/pdf?modelo=${pdfModel}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="gf-act-btn"
+                      title="Abrir PDF"
+                    >
+                      <PdfIcon />
+                      PDF
+                    </a>
+                    <a
+                      href={row.whatsappUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="gf-act-btn gf-act-wa"
+                      title={
+                        row.hasPhone
+                          ? "Enviar no WhatsApp do cliente"
+                          : "Abrir WhatsApp para escolher o contato"
+                      }
+                    >
+                      <WhatsAppIcon />
+                      WhatsApp
+                    </a>
+                    {nextSt && (
+                      <AdvanceStatusForm
+                        orderId={row.id}
+                        nextKey={row.nextStatusKey}
+                        nextLabel={nextSt.label}
+                      />
+                    )}
                   </div>
-                  <div className="row-between">
-                    <strong>{row.clientName}</strong>
-                    <span className="gf-total-cell">{formatBRL(row.totalCents)}</span>
-                  </div>
-                  <span className="muted small">
-                    {row.dateFormatted} · {row.itemsCount === 1 ? "1 item" : `${row.itemsCount} itens`}
-                  </span>
-                </Link>
+                </article>
               );
             })}
           </div>
