@@ -10,6 +10,7 @@ import {
   setActiveCompany,
 } from "./actions";
 import CompanyForm from "./company-form";
+import PixForm from "./pix-form";
 import RecoveryForm from "./recovery-form";
 
 export const metadata = { title: "Conta — Gumô Flow" };
@@ -20,6 +21,7 @@ const ERRORS = {
   empresa: "Dê um nome à empresa.",
   dono: "Só o dono da empresa pode mudar isso.",
   ultima: "Você precisa de pelo menos uma empresa ativa. Crie outra antes de arquivar esta.",
+  pix_chave: "Informe uma chave Pix para habilitar a cobrança via Pix.",
 };
 
 const OKS = {
@@ -27,6 +29,7 @@ const OKS = {
   empresa: "Empresa salva.",
   arquivada: "Empresa arquivada. Os dados continuam guardados.",
   restaurada: "Empresa de volta à lista.",
+  pix: "Configuração de Pix salva.",
 };
 
 export default async function AccountPage({ searchParams }) {
@@ -36,6 +39,13 @@ export default async function AccountPage({ searchParams }) {
   const role = active ? await getCompanyRole(user, active.id) : null;
   const canManage = role === "dono";
   const archived = await listArchivedCompanies(user.id);
+  const pixConfig =
+    active && canManage
+      ? await get(
+          "SELECT pix_enabled, pix_key, pix_name, pix_city, pix_on_quote FROM companies WHERE id = ?",
+          [active.id],
+        )
+      : null;
   const recovery = await get("SELECT recovery_created_at FROM users WHERE id = ?", [user.id]);
   const codeDate = recovery?.recovery_created_at
     ? recovery.recovery_created_at.slice(0, 10).split("-").reverse().join("/")
@@ -176,6 +186,27 @@ export default async function AccountPage({ searchParams }) {
             name={active.name}
             hasLogo={active.hasLogo}
             version={active.version}
+          />
+        </section>
+      )}
+
+      {active && canManage && (
+        <section className="card" id="pix">
+          <h2>Cobrança via Pix</h2>
+          <p className="muted small">
+            Gere QR Code padrão Banco Central (EMVCo) automaticamente nos PDFs e na página pública do
+            pedido, com valor exato e código Pix Copia e Cola.
+          </p>
+
+          <PixForm
+            key={`pix-${active.id}`}
+            id={active.id}
+            companyName={active.name}
+            pixEnabled={Boolean(pixConfig?.pix_enabled)}
+            pixKey={pixConfig?.pix_key ?? ""}
+            pixName={pixConfig?.pix_name ?? ""}
+            pixCity={pixConfig?.pix_city ?? ""}
+            pixOnQuote={Boolean(pixConfig?.pix_on_quote)}
           />
         </section>
       )}

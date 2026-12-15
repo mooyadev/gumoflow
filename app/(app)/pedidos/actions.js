@@ -225,7 +225,7 @@ export async function duplicateOrder(formData) {
     company.id,
   ]);
   revalidatePath("/pedidos");
-  redirect(`/pedidos/${saved.id}`);
+  redirect(`/pedidos/${saved.id}?ok=duplicado`);
 }
 
 // Cria o link público do PDF para mandar ao cliente no WhatsApp.

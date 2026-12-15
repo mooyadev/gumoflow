@@ -367,7 +367,17 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
                         </td>
                         <td className="muted mono">{row.dateFormatted}</td>
                         <td>
-                          <span className={`badge ${st.cls}`}>{st.label}</span>
+                          <div className="gf-status-stack">
+                            <span className={`badge ${st.cls}`}>{st.label}</span>
+                            {row.staleDays >= 3 && (
+                              <span
+                                className="gf-stale-badge"
+                                title={`Orçamento sem aprovação há ${row.staleDays} dias`}
+                              >
+                                Parado há {row.staleDays} dias
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="right gf-total-cell">{formatBRL(row.totalCents)}</td>
                         <td className="right">
@@ -429,7 +439,12 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
                   <Link href={`/pedidos/${row.id}`} className="gf-mobile-order-main">
                     <div className="row-between">
                       <span className="mono muted">#{row.numberFormatted}</span>
-                      <span className={`badge ${st.cls}`}>{st.label}</span>
+                      <div className="gf-mobile-badges">
+                        {row.staleDays >= 3 && (
+                          <span className="gf-stale-badge">Parado há {row.staleDays} dias</span>
+                        )}
+                        <span className={`badge ${st.cls}`}>{st.label}</span>
+                      </div>
                     </div>
                     <div className="row-between">
                       <strong>{row.clientName}</strong>

@@ -10,6 +10,15 @@ import { OrdersClient } from "./orders-client";
 
 export const metadata = { title: "Pedidos — Gumô Flow" };
 
+function quoteIdleDays(createdAt, nowMs) {
+  if (!createdAt) return 0;
+  const iso = String(createdAt).includes("T") ? createdAt : `${createdAt}Z`.replace(" ", "T");
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) return 0;
+  const diffDays = Math.floor((nowMs - parsed) / 86_400_000);
+  return diffDays >= 3 ? diffDays : 0;
+}
+
 export default async function OrdersPage({ searchParams }) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
@@ -33,16 +42,17 @@ export default async function OrdersPage({ searchParams }) {
     [company.id],
   );
 
+  const nowMs = Date.now();
   const orders = rawRows.map((row) => {
     const numberFormatted = orderNumber(row.number);
     const totalCents = Number(row.total_cents || 0);
     const clientName = row.client_name || "Sem nome";
-    const shareUrl = row.share_token ? `${origin}/p/${row.share_token}/pdf` : "";
     return {
       id: Number(row.id),
       numberFormatted,
       status: row.status,
       nextStatusKey: nextStatus(row.status),
+      staleDays: row.status === "orcamento" ? quoteIdleDays(row.created_at, nowMs) : 0,
       totalCents,
       dateFormatted: formatDate(row.created_at),
       clientName,
@@ -53,7 +63,8 @@ export default async function OrdersPage({ searchParams }) {
         numberFormatted,
         status: row.status,
         totalCents,
-        shareUrl,
+        shareToken: row.share_token || "",
+        origin,
       }),
       itemsCount: Number(row.items_count || 0),
     };
