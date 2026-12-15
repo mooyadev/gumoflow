@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all } from "@/lib/db";
 import { formatDate, orderNumber } from "@/lib/format";
-import { STATUS } from "@/lib/status";
+import { nextStatus, STATUS } from "@/lib/status";
+import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
 import { OrdersClient } from "./orders-client";
 
 export const metadata = { title: "Pedidos — Gumô Flow" };
@@ -13,10 +15,16 @@ export default async function OrdersPage({ searchParams }) {
   const company = await requireCompany(user.id);
   const params = await searchParams;
   const initialFilter = params?.status && STATUS[params.status] ? params.status : "todos";
+  const feedbackOrderId = Number(params?.pedido);
+
+  const requestHeaders = await headers();
+  const proto = requestHeaders.get("x-forwarded-proto") ?? "https";
+  const host = requestHeaders.get("host") ?? "";
+  const origin = host ? `${proto}://${host}` : "";
 
   const rawRows = await all(
-    `SELECT o.id, o.number, o.status, o.total_cents, o.created_at,
-            c.name AS client_name,
+    `SELECT o.id, o.number, o.status, o.total_cents, o.created_at, o.share_token,
+            c.name AS client_name, c.phone AS client_phone,
             (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS items_count
        FROM orders o
        JOIN clients c ON c.id = o.client_id
@@ -25,15 +33,35 @@ export default async function OrdersPage({ searchParams }) {
     [company.id],
   );
 
-  const orders = rawRows.map((row) => ({
-    id: Number(row.id),
-    numberFormatted: orderNumber(row.number),
-    status: row.status,
-    totalCents: Number(row.total_cents || 0),
-    dateFormatted: formatDate(row.created_at),
-    clientName: row.client_name || "Sem nome",
-    itemsCount: Number(row.items_count || 0),
-  }));
+  const orders = rawRows.map((row) => {
+    const numberFormatted = orderNumber(row.number);
+    const totalCents = Number(row.total_cents || 0);
+    const clientName = row.client_name || "Sem nome";
+    const shareUrl = row.share_token ? `${origin}/p/${row.share_token}/pdf` : "";
+    return {
+      id: Number(row.id),
+      numberFormatted,
+      status: row.status,
+      nextStatusKey: nextStatus(row.status),
+      totalCents,
+      dateFormatted: formatDate(row.created_at),
+      clientName,
+      hasPhone: Boolean(normalizeBrazilPhone(row.client_phone)),
+      whatsappUrl: buildOrderWhatsAppUrl({
+        clientName,
+        clientPhone: row.client_phone,
+        numberFormatted,
+        status: row.status,
+        totalCents,
+        shareUrl,
+      }),
+      itemsCount: Number(row.items_count || 0),
+    };
+  });
+
+  const feedbackOrder = Number.isInteger(feedbackOrderId)
+    ? orders.find((o) => o.id === feedbackOrderId)
+    : null;
 
   const statusList = Object.entries(STATUS).map(([key, value]) => ({
     key,
@@ -54,6 +82,31 @@ export default async function OrdersPage({ searchParams }) {
           + Novo orçamento
         </Link>
       </div>
+
+      {params?.erro === "estoque" && (
+        <p className="alert">
+          Estoque insuficiente para separar{" "}
+          {feedbackOrder ? (
+            <Link href={`/pedidos/${feedbackOrder.id}`} className="gf-inline-link">
+              o pedido #{feedbackOrder.numberFormatted}
+            </Link>
+          ) : (
+            "este pedido"
+          )}
+          . Ajuste o estoque no{" "}
+          <Link href="/catalogo" className="gf-inline-link">
+            catálogo
+          </Link>
+          .
+        </p>
+      )}
+
+      {params?.ok === "status" && feedbackOrder && (
+        <p className="ok">
+          Pedido #{feedbackOrder.numberFormatted} atualizado para{" "}
+          <strong>{STATUS[feedbackOrder.status]?.label ?? feedbackOrder.status}</strong>.
+        </p>
+      )}
 
       <OrdersClient
         orders={orders}

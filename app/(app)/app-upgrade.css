@@ -608,7 +608,7 @@
   border-top: 1px solid #F1F3F7;
 }
 
-/* ---------- Tabela de Pedidos ---------- */
+/* ---------- Tabela de Pedidos e Relatórios ---------- */
 .gf-table-card {
   background: #FFFFFF;
   border: 1px solid #E5E7EB;
@@ -616,6 +616,30 @@
   box-shadow: 0 1px 2px rgba(9, 9, 15, 0.03);
   overflow: hidden;
   padding: 0 !important;
+}
+
+.gf-table-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid #E5E7EB;
+  background: #FFFFFF;
+}
+
+.gf-table-head h2 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #09090F;
+}
+
+.gf-table-empty {
+  padding: 18px 20px;
+  margin: 0;
+}
+
+.gf-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .gf-table-card .table {
@@ -661,9 +685,42 @@
   background: #F8FAFF;
 }
 
+.gf-table-card .table tbody tr:hover td {
+  background: transparent;
+}
+
 .gf-table-card .table tbody td {
   padding: 15px 20px;
   vertical-align: middle;
+  border-bottom: none !important;
+}
+
+.gf-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gf-status-card {
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  border-radius: 14px;
+}
+
+.gf-status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.gf-inline-link {
+  text-decoration: underline;
+  font-weight: 700;
+}
+
+.gf-inline-form {
+  display: inline-flex;
+  margin: 0;
 }
 
 .gf-client-cell {
@@ -715,34 +772,82 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 .gf-act-btn {
-  height: 34px;
-  padding: 0 11px;
+  height: 32px;
+  padding: 0 10px;
   border-radius: 8px;
   border: 1px solid #E5E7EB;
   background: #FFFFFF;
   color: #52526B;
+  font-family: inherit;
   font-size: 0.78rem;
   font-weight: 600;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
   transition: all 140ms ease;
 }
 
-.gf-act-btn:hover {
+.gf-act-btn:hover:not(:disabled) {
   border-color: #2563EB;
   color: #2563EB;
   background: #EFF6FF;
 }
 
+.gf-act-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.gf-act-advance {
+  border-color: #BFDBFE;
+  background: #EFF6FF;
+  color: #1D4ED8;
+}
+
+.gf-act-advance:hover:not(:disabled) {
+  border-color: #2563EB;
+  background: #2563EB;
+  color: #FFFFFF;
+}
+
+.gf-act-wa {
+  color: #374151;
+}
+
+.gf-act-wa svg {
+  color: #059669;
+  flex-shrink: 0;
+}
+
+.gf-act-wa:hover:not(:disabled) {
+  border-color: #6EE7B7;
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.gf-wa-action {
+  color: #047857;
+  border-color: #A7F3D0;
+  background: #FFFFFF;
+}
+
+.gf-wa-action:hover {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+  color: #047857;
+}
+
 .gf-act-open {
-  height: 34px;
-  padding: 0 11px;
+  height: 32px;
+  padding: 0 10px;
   border-radius: 8px;
   border: 1px solid #E5E7EB;
   background: #FAFBFD;
@@ -753,6 +858,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
   transition: all 140ms ease;
 }
 
@@ -760,6 +866,32 @@
   border-color: #09090F;
   background: #09090F;
   color: #FFFFFF;
+}
+
+.gf-mobile-order-card {
+  gap: 10px;
+}
+
+.gf-mobile-order-main {
+  display: grid;
+  gap: 6px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.gf-mobile-order-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid #F1F3F7;
+}
+
+.gf-mobile-order-actions .gf-act-btn {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 0.8rem;
 }
 
 /* ---------- Grids de Catálogo e Clientes ---------- */
@@ -981,7 +1113,27 @@
     gap: 10px;
   }
   .gf-filter-track {
+    display: flex;
     width: 100%;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .gf-filter-track::-webkit-scrollbar {
+    display: none;
+  }
+  .gf-filter-track .gf-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .gf-table-head {
+    padding: 14px 16px;
+  }
+  .gf-table-card .table thead th,
+  .gf-table-card .table tbody td {
+    padding: 12px 14px;
   }
   .gf-search-form,
   .gf-search-wrap {

@@ -278,6 +278,11 @@ export async function changeStatus(formData) {
 
   const orderId = Number(formData.get("orderId"));
   const target = String(formData.get("status") ?? "");
+  const stayOnList = formData.get("returnTo") === "/pedidos";
+  const fallbackPath = stayOnList ? "/pedidos" : `/pedidos/${orderId}`;
+  const stockErrorPath = stayOnList
+    ? `/pedidos?erro=estoque&pedido=${orderId}`
+    : `/pedidos/${orderId}?erro=estoque`;
 
   const order = await get("SELECT id, status FROM orders WHERE id = ? AND company_id = ?", [
     orderId,
@@ -285,7 +290,7 @@ export async function changeStatus(formData) {
   ]);
   if (!order) redirect("/pedidos");
   if (target !== "cancelado" && nextStatus(order.status) !== target) {
-    redirect(`/pedidos/${orderId}`);
+    redirect(fallbackPath);
   }
 
   const items = await all(
@@ -306,7 +311,7 @@ export async function changeStatus(formData) {
     for (const item of items) {
       const product = await get("SELECT stock FROM products WHERE id = ?", [item.product_id]);
       if (!product || product.stock < item.quantity) {
-        redirect(`/pedidos/${orderId}?erro=estoque`);
+        redirect(stockErrorPath);
       }
       for (const statement of stockStatements({
         productId: item.product_id,
@@ -341,11 +346,12 @@ export async function changeStatus(formData) {
   try {
     await db.batch(statements);
   } catch {
-    redirect(`/pedidos/${orderId}?erro=estoque`);
+    redirect(stockErrorPath);
   }
 
   revalidatePath("/pedidos");
   revalidatePath(`/pedidos/${orderId}`);
   revalidatePath("/catalogo");
-  redirect(`/pedidos/${orderId}`);
+  revalidatePath("/relatorios");
+  redirect(stayOnList ? `/pedidos?ok=status&pedido=${orderId}` : `/pedidos/${orderId}`);
 }

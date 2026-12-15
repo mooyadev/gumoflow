@@ -7,6 +7,7 @@ import { all, get } from "@/lib/db";
 import { brl, formatDate, formatDateTime, orderNumber } from "@/lib/format";
 import { photoUrl } from "@/lib/photo";
 import { nextStatus, STATUS } from "@/lib/status";
+import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
 import CopyLink from "../../usuarios/copy-link";
 import { changeStatus, createShareLink, duplicateOrder } from "../actions";
 
@@ -60,13 +61,18 @@ export default async function OrderPage({ params, searchParams }) {
   const sharePath = order.share_token ? `/p/${order.share_token}/pdf` : null;
   const requestHeaders = await headers();
   const proto = requestHeaders.get("x-forwarded-proto") ?? "https";
-  const origin = `${proto}://${requestHeaders.get("host") ?? ""}`;
+  const host = requestHeaders.get("host") ?? "";
+  const origin = host ? `${proto}://${host}` : "";
   const shareUrl = sharePath ? `${origin}${sharePath}` : "";
-  const whatsappText = encodeURIComponent(
-    `Olá, ${order.client_name}! Segue o ${
-      order.status === "orcamento" ? "orçamento" : "pedido"
-    } nº ${orderNumber(order.number)}: ${shareUrl} Total: ${brl(order.total_cents)}`,
-  );
+  const hasClientPhone = Boolean(normalizeBrazilPhone(order.client_phone));
+  const whatsappUrl = buildOrderWhatsAppUrl({
+    clientName: order.client_name,
+    clientPhone: order.client_phone,
+    numberFormatted: orderNumber(order.number),
+    status: order.status,
+    totalCents: order.total_cents,
+    shareUrl,
+  });
 
   return (
     <>
@@ -97,6 +103,32 @@ export default async function OrderPage({ params, searchParams }) {
               Duplicar
             </button>
           </form>
+          <a
+            className="btn gf-wa-action"
+            href={whatsappUrl}
+            target="_blank"
+            rel="noreferrer"
+            title={
+              hasClientPhone
+                ? "Abrir WhatsApp do cliente com mensagem pronta"
+                : "Abrir WhatsApp para escolher o contato"
+            }
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            </svg>
+            WhatsApp
+          </a>
           <a
             className="btn"
             href={`/pedidos/${order.id}/pdf?modelo=orcamento`}
@@ -237,7 +269,7 @@ export default async function OrderPage({ params, searchParams }) {
               <CopyLink path={sharePath} />
               <a
                 className="btn btn-primary btn-block"
-                href={`https://wa.me/?text=${whatsappText}`}
+                href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -249,15 +281,25 @@ export default async function OrderPage({ params, searchParams }) {
               </p>
             </div>
           ) : (
-            <form action={createShareLink} className="stack">
-              <input type="hidden" name="id" value={order.id} />
-              <p className="muted small">
-                Cria um link do PDF para mandar no WhatsApp. Só quem receber o link abre o arquivo.
-              </p>
-              <button type="submit" className="btn btn-primary btn-block">
-                Criar link para WhatsApp
-              </button>
-            </form>
+            <div className="stack">
+              <form action={createShareLink} className="stack" style={{ marginTop: 0 }}>
+                <input type="hidden" name="id" value={order.id} />
+                <p className="muted small">
+                  Cria um link do PDF para mandar no WhatsApp. Só quem receber o link abre o arquivo.
+                </p>
+                <button type="submit" className="btn btn-primary btn-block">
+                  Criar link para WhatsApp
+                </button>
+              </form>
+              <a
+                className="btn btn-block gf-wa-action"
+                href={whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Enviar resumo no WhatsApp
+              </a>
+            </div>
           )}
         </aside>
       </div>
