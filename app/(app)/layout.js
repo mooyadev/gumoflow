@@ -5,9 +5,10 @@ import { getActiveCompany, listCompanies } from "@/lib/company";
 import { getCompanyRole } from "@/lib/roles";
 import { setActiveCompany } from "./conta/actions";
 import { NavLinks } from "./nav";
+import "./app-upgrade.css";
 
 function initials(name) {
-  return name
+  return String(name || "?")
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
@@ -26,7 +27,7 @@ export default async function AppLayout({ children }) {
     : null;
 
   return (
-    <div className="app">
+    <div className="app gf-app-v2">
       <aside className="sidebar">
         <Link href="/pedidos" className="brand">
           <img
@@ -43,7 +44,7 @@ export default async function AppLayout({ children }) {
         <div className="sidebar-foot">
           {company && (
             <details className="company-switch">
-              <summary className="company-card" title="Trocar empresa">
+              <summary className="company-card" title="Gerenciar ou trocar empresa">
                 {logoUrl ? (
                   <img src={logoUrl} alt="" className="company-logo" width={30} height={30} />
                 ) : (
@@ -55,6 +56,18 @@ export default async function AppLayout({ children }) {
                   <small>{companies.length > 1 ? "Sua empresa · trocar" : "Sua empresa"}</small>
                   <strong>{company.name || "Sem nome"}</strong>
                 </span>
+                <svg
+                  className="gf-side-chev"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
               </summary>
 
               <div className="company-menu">
@@ -76,6 +89,7 @@ export default async function AppLayout({ children }) {
               </div>
             </details>
           )}
+
           <Link href="/conta" className="user-card" title="Conta e senha">
             <span className="avatar" aria-hidden="true">
               {initials(user.name)}
@@ -84,10 +98,38 @@ export default async function AppLayout({ children }) {
               <strong>{user.name}</strong>
               <small>Conta e senha</small>
             </span>
+            <svg
+              className="gf-side-chev"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="m9 18 6-6-6-6" />
+            </svg>
           </Link>
+
           <form action={logout}>
-            <button type="submit" className="btn btn-ghost btn-sm btn-block">
-              Sair
+            <button type="submit" className="btn btn-ghost btn-sm btn-block gf-logout-btn">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+              <span>Sair</span>
             </button>
           </form>
         </div>
