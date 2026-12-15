@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all, get } from "@/lib/db";
 import { orderNumber } from "@/lib/format";
+import { getCompanyRole } from "@/lib/roles";
 import NewOrderForm from "../../novo/new-order-form";
 
 export const metadata = { title: "Editar pedido — Gumô Flow" };
@@ -15,6 +16,10 @@ export default async function EditOrderPage({ params }) {
 
   const user = await requireUser();
   const company = await requireCompany(user.id);
+  const role = await getCompanyRole(user, company.id);
+  const isOwner = role === "dono";
+  const costColumn = isOwner ? ", p.cost_cents" : "";
+  const itemCostColumn = isOwner ? ", COALESCE(p.cost_cents, 0) AS cost_cents" : "";
 
   const order = await get(
     "SELECT id, number, client_id, status FROM orders WHERE id = ? AND company_id = ?",
@@ -30,7 +35,7 @@ export default async function EditOrderPage({ params }) {
     [company.id, order.client_id],
   );
   const products = await all(
-    `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.image_url,
+    `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.image_url${costColumn},
             EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id) AS has_image
        FROM products p
       WHERE p.company_id = ?
@@ -41,7 +46,7 @@ export default async function EditOrderPage({ params }) {
   const items = await all(
     `SELECT i.product_id AS id, i.quantity, i.description AS name, i.unit,
             i.unit_price_cents AS price_cents, COALESCE(p.code, '') AS code,
-            COALESCE(p.stock, 0) AS stock, p.image_url,
+            COALESCE(p.stock, 0) AS stock, p.image_url${itemCostColumn},
             EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = i.product_id) AS has_image
        FROM order_items i
        LEFT JOIN products p ON p.id = i.product_id
@@ -65,6 +70,7 @@ export default async function EditOrderPage({ params }) {
         clients={clients}
         products={products}
         order={{ id: order.id, clientId: order.client_id, items }}
+        showMargin={isOwner}
       />
     </>
   );

@@ -40,7 +40,8 @@ export async function createProduct(formData) {
     redirect("/catalogo?erro=codigo");
   }
 
-  const price = parseMoney(formData.get("price"));
+  const price = Math.max(0, parseMoney(formData.get("price")));
+  const cost = Math.max(0, parseMoney(formData.get("cost")));
   const stock = Math.max(0, parseInteger(formData.get("stock")));
   const minStock = Math.max(0, parseInteger(formData.get("min_stock")));
 
@@ -48,8 +49,8 @@ export async function createProduct(formData) {
   const statements = [
     db
       .prepare(
-        `INSERT INTO products (company_id, name, code, category, unit, price_cents, stock, min_stock, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO products (company_id, name, code, category, unit, price_cents, cost_cents, stock, min_stock, active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       )
       .bind(
         company.id,
@@ -58,6 +59,7 @@ export async function createProduct(formData) {
         text(formData.get("category")) || "Geral",
         text(formData.get("unit")) || "un",
         price,
+        cost,
         stock,
         minStock,
       ),
@@ -75,6 +77,7 @@ export async function createProduct(formData) {
 
   await db.batch(statements);
   revalidatePath("/catalogo");
+  revalidatePath("/pedidos/novo");
   redirect("/catalogo?ok=produto");
 }
 
@@ -103,14 +106,15 @@ export async function updateProduct(formData) {
 
   await run(
     `UPDATE products
-        SET name = ?, code = ?, category = ?, unit = ?, price_cents = ?, min_stock = ?, active = ?
+        SET name = ?, code = ?, category = ?, unit = ?, price_cents = ?, cost_cents = ?, min_stock = ?, active = ?
       WHERE id = ?`,
     [
       name,
       code,
       text(formData.get("category")) || "Geral",
       text(formData.get("unit")) || "un",
-      parseMoney(formData.get("price")),
+      Math.max(0, parseMoney(formData.get("price"))),
+      Math.max(0, parseMoney(formData.get("cost"))),
       Math.max(0, parseInteger(formData.get("min_stock"))),
       formData.get("active") === "1" ? 1 : 0,
       id,
@@ -118,6 +122,7 @@ export async function updateProduct(formData) {
   );
 
   revalidatePath("/catalogo");
+  revalidatePath("/pedidos/novo");
   redirect("/catalogo?ok=salvo");
 }
 

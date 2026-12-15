@@ -5,6 +5,8 @@ import {
   encodeQrMatrix,
   generatePixPayload,
   generatePixQr,
+  inferPixKeyType,
+  normalizePixKey,
   normalizePixText,
   normalizePixTxid,
   shouldShowPixForOrder,
@@ -395,4 +397,53 @@ test("generatePixQr returns payload, matrix and valid SVG", () => {
   assert.ok(svg.startsWith("<svg "));
   assert.ok(svg.includes("<path d="));
   assert.ok(svg.endsWith("</svg>"));
+});
+
+test("normalizePixKey formats keys according to BCB DICT rules per key type", () => {
+  // Celular: remove máscara/espaços e garante prefixo +55
+  assert.equal(normalizePixKey("(65) 99910-4264", "celular"), "+5565999104264");
+  assert.equal(normalizePixKey("+55 (65) 99910-4264", "celular"), "+5565999104264");
+  assert.equal(normalizePixKey("065 99910-4264", "celular"), "+5565999104264");
+  assert.equal(normalizePixKey("(55) 99910-4264", "celular"), "+5555999104264");
+  assert.equal(normalizePixKey("5565999104264", "celular"), "+5565999104264");
+
+  // CPF e CNPJ: apenas dígitos puros (11 ou 14)
+  assert.equal(normalizePixKey("123.456.789-01", "cpf"), "12345678901");
+  assert.equal(normalizePixKey("12.345.678/0001-99", "cnpj"), "12345678000199");
+
+  // E-mail: trim e minúsculas
+  assert.equal(normalizePixKey("  Financeiro@Empresa.COM.BR  ", "email"), "financeiro@empresa.com.br");
+
+  // Chave aleatória: trim preservando o UUID
+  assert.equal(
+    normalizePixKey("  f47ac10b-58cc-4372-a567-0e02b2c3d479  ", "aleatoria"),
+    "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+  );
+});
+
+test("inferPixKeyType detects saved key types accurately", () => {
+  assert.equal(inferPixKeyType("+5565999104264"), "celular");
+  assert.equal(inferPixKeyType("(65) 99910-4264"), "celular");
+  assert.equal(inferPixKeyType("12345678901"), "cpf");
+  assert.equal(inferPixKeyType("123.456.789-01"), "cpf");
+  assert.equal(inferPixKeyType("12345678000199"), "cnpj");
+  assert.equal(inferPixKeyType("12.345.678/0001-99"), "cnpj");
+  assert.equal(inferPixKeyType("pix@empresa.com.br"), "email");
+  assert.equal(inferPixKeyType("f47ac10b-58cc-4372-a567-0e02b2c3d479"), "aleatoria");
+  assert.equal(inferPixKeyType(""), "celular");
+});
+
+test("generatePixPayload normalizes cellular key with +55 when keyType is celular", () => {
+  const payload = generatePixPayload({
+    key: "(65) 99910-4264",
+    keyType: "celular",
+    name: "Gumo Flow",
+    city: "Cuiaba",
+    amountCents: 10000,
+    txid: "PED0010",
+  });
+  const fields = Object.fromEntries(parseEmvTlv(payload).map((f) => [f.id, f.value]));
+  const mai = Object.fromEntries(parseEmvTlv(fields["26"]).map((f) => [f.id, f.value]));
+  assert.equal(mai["01"], "+5565999104264");
+  assert.equal(crc16ccitt(payload.slice(0, -4)), fields["63"]);
 });

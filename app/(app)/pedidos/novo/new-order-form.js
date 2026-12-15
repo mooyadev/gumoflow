@@ -14,7 +14,12 @@ function Thumb({ product, className = "thumb" }) {
   return <img className={className} src={src} alt="" loading="lazy" />;
 }
 
-export default function NewOrderForm({ clients: initialClients, products, order = null }) {
+export default function NewOrderForm({
+  clients: initialClients,
+  products,
+  order = null,
+  showMargin = false,
+}) {
   const router = useRouter();
   const editing = Boolean(order);
   const [clients, setClients] = useState(initialClients);
@@ -42,6 +47,18 @@ export default function NewOrderForm({ clients: initialClients, products, order 
   }, [query, products]);
 
   const total = items.reduce((sum, item) => sum + item.price_cents * item.quantity, 0);
+  const marginInfo = useMemo(() => {
+    if (!showMargin || items.length === 0 || total <= 0) return null;
+    const costedCount = items.filter((item) => Number(item.cost_cents || 0) > 0).length;
+    if (costedCount === 0) return null;
+    const costCents = items.reduce(
+      (sum, item) => sum + Number(item.cost_cents || 0) * item.quantity,
+      0,
+    );
+    const profitCents = total - costCents;
+    const pct = Math.round((profitCents / total) * 100);
+    return { costCents, profitCents, pct, costedCount, totalCount: items.length };
+  }, [showMargin, items, total]);
 
   function addItem(product) {
     setItems((current) => {
@@ -263,6 +280,27 @@ export default function NewOrderForm({ clients: initialClients, products, order 
           <span>Total</span>
           <strong>{brl(total)}</strong>
         </div>
+
+        {marginInfo && (
+          <div className="gf-margin-summary">
+            <div className="row-between">
+              <span className="muted small">Margem estimada</span>
+              <strong
+                className={`gf-margin-summary-val${
+                  marginInfo.pct <= 0 ? " is-danger" : marginInfo.pct < 20 ? " is-warn" : ""
+                }`}
+              >
+                {marginInfo.pct}% · {brl(marginInfo.profitCents)}
+              </strong>
+            </div>
+            {marginInfo.costedCount < marginInfo.totalCount && (
+              <small className="muted">
+                Considerando {marginInfo.costedCount} de {marginInfo.totalCount} itens com custo
+                cadastrado.
+              </small>
+            )}
+          </div>
+        )}
 
         {error && <p className="alert">{error}</p>}
 
