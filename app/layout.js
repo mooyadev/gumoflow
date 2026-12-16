@@ -27,11 +27,8 @@ export const metadata = {
     statusBarStyle: "default",
   },
   icons: {
-    icon: [
-      { url: "/brand/favicon.svg", type: "image/svg+xml" },
-      { url: "/brand/icone-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/brand/favicon.ico", sizes: "any" },
-    ],
+    icon: [{ url: "/favicon.svg?v=2", type: "image/svg+xml" }],
+    shortcut: [{ url: "/favicon.svg?v=2", type: "image/svg+xml" }],
     apple: "/brand/apple-touch-180.png",
   },
 };
