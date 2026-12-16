@@ -39,25 +39,26 @@ function whatsappHref(phone) {
 
 export default async function ClientsPage({ searchParams }) {
   const user = await requireUser();
-  const company = await requireCompany(user.id);
-  const role = await getCompanyRole(user, company.id);
-  const canManage = role === "dono";
-  const params = await searchParams;
+  const [company, params] = await Promise.all([requireCompany(user.id), searchParams]);
   const query = String(params?.q ?? "").trim();
   const statusFilter =
     params?.filtro === "ativos" || params?.filtro === "inativos" ? params.filtro : "todos";
   const ok = MESSAGES[params?.ok];
   const error = ERRORS[params?.erro];
 
-  const allClients = await all(
-    `SELECT c.*, COUNT(o.id) AS orders
-       FROM clients c
-       LEFT JOIN orders o ON o.client_id = c.id AND o.company_id = c.company_id
-      WHERE c.company_id = ?
-      GROUP BY c.id
-      ORDER BY c.active DESC, c.name`,
-    [company.id],
-  );
+  const [role, allClients] = await Promise.all([
+    getCompanyRole(user, company.id),
+    all(
+      `SELECT c.*, COUNT(o.id) AS orders
+         FROM clients c
+         LEFT JOIN orders o ON o.client_id = c.id AND o.company_id = c.company_id
+        WHERE c.company_id = ?
+        GROUP BY c.id
+        ORDER BY c.active DESC, c.name`,
+      [company.id],
+    ),
+  ]);
+  const canManage = role === "dono";
 
   const totalCount = allClients.length;
   const activeCount = allClients.filter((c) => c.active === 1).length;

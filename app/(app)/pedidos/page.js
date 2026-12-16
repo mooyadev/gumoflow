@@ -21,12 +21,14 @@ function quoteIdleDays(createdAt, nowMs) {
 
 export default async function OrdersPage({ searchParams }) {
   const user = await requireUser();
-  const company = await requireCompany(user.id);
-  const params = await searchParams;
+  const [company, params, requestHeaders] = await Promise.all([
+    requireCompany(user.id),
+    searchParams,
+    headers(),
+  ]);
   const initialFilter = params?.status && STATUS[params.status] ? params.status : "todos";
   const feedbackOrderId = Number(params?.pedido);
 
-  const requestHeaders = await headers();
   const proto = requestHeaders.get("x-forwarded-proto") ?? "https";
   const host = requestHeaders.get("host") ?? "";
   const origin = host ? `${proto}://${host}` : "";

@@ -27,56 +27,53 @@ function formatBRLParts(cents) {
 
 export default async function ReportsPage({ searchParams }) {
   const user = await requireUser();
-  const company = await requireCompany(user.id);
+  const [company, params] = await Promise.all([requireCompany(user.id), searchParams]);
   const role = await getCompanyRole(user, company.id);
   if (role !== "dono") redirect("/pedidos");
 
-  const params = await searchParams;
   const chosen = Number(params?.dias);
   const activePeriod = PERIODS.find((period) => period.dias === chosen) ?? PERIODS[0];
   const days = activePeriod.dias;
   const filter = days > 0 ? "AND o.created_at >= datetime('now', ?)" : "";
   const paramsSql = days > 0 ? [company.id, `-${days} days`] : [company.id];
 
-  const totals = (
-    await all(
+  const [totalsRows, topClients, topProducts, byStatus] = await Promise.all([
+    all(
       `SELECT COUNT(*) AS orders, COALESCE(SUM(o.total_cents), 0) AS total
          FROM orders o
         WHERE o.company_id = ? AND o.status IN ${SOLD} ${filter}`,
       paramsSql,
-    )
-  )[0];
-
-  const topClients = await all(
-    `SELECT c.name, COUNT(*) AS orders, COALESCE(SUM(o.total_cents), 0) AS total
-       FROM orders o
-       JOIN clients c ON c.id = o.client_id
-      WHERE o.company_id = ? AND o.status IN ${SOLD} ${filter}
-      GROUP BY c.id
-      ORDER BY total DESC
-      LIMIT 5`,
-    paramsSql,
-  );
-
-  const topProducts = await all(
-    `SELECT i.description, SUM(i.quantity) AS quantity,
-            COALESCE(SUM(i.quantity * i.unit_price_cents), 0) AS total
-       FROM order_items i
-       JOIN orders o ON o.id = i.order_id
-      WHERE o.company_id = ? AND o.status IN ${SOLD} ${filter}
-      GROUP BY i.description
-      ORDER BY total DESC
-      LIMIT 8`,
-    paramsSql,
-  );
-
-  const byStatus = await all(
-    `SELECT o.status, COUNT(*) AS total
-       FROM orders o
-      WHERE o.company_id = ? ${filter}
-      GROUP BY o.status`,
-    paramsSql,
-  );
+    ),
+    all(
+      `SELECT c.name, COUNT(*) AS orders, COALESCE(SUM(o.total_cents), 0) AS total
+         FROM orders o
+         JOIN clients c ON c.id = o.client_id
+        WHERE o.company_id = ? AND o.status IN ${SOLD} ${filter}
+        GROUP BY c.id
+        ORDER BY total DESC
+        LIMIT 5`,
+      paramsSql,
+    ),
+    all(
+      `SELECT i.description, SUM(i.quantity) AS quantity,
+              COALESCE(SUM(i.quantity * i.unit_price_cents), 0) AS total
+         FROM order_items i
+         JOIN orders o ON o.id = i.order_id
+        WHERE o.company_id = ? AND o.status IN ${SOLD} ${filter}
+        GROUP BY i.description
+        ORDER BY total DESC
+        LIMIT 8`,
+      paramsSql,
+    ),
+    all(
+      `SELECT o.status, COUNT(*) AS total
+         FROM orders o
+        WHERE o.company_id = ? ${filter}
+        GROUP BY o.status`,
+      paramsSql,
+    ),
+  ]);
+  const totals = totalsRows[0];
 
   const count = Number(totals?.orders ?? 0);
   const sum = Number(totals?.total ?? 0);
