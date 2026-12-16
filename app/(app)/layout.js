@@ -14,6 +14,7 @@ import {
 } from "./mobile-drawer";
 import { NavLinks } from "./nav";
 import { SidebarNav } from "./sidebar-nav";
+import { GumoIADrawer } from "@/components/gumo-ia-drawer";
 import "./app-upgrade.css";
 
 function initials(name) {
@@ -207,29 +208,39 @@ export default async function AppLayout({ children }) {
       </aside>
 
       <div className="content">
-        <header className="topbar">
+        <header className="topbar gf-global-topbar">
           <div className="topbar-inner">
-            <div className="gf-topbar-left">
+            <div className="gf-topbar-left gf-mobile-only">
               <MobileMenuButton />
               <Link href="/pedidos" className="brand gf-brand-mark">
                 <BrandLogo className="brand-img" width={134} height={30} maskId="gumoCutTop" />
               </Link>
             </div>
 
+            <div className="gf-desktop-topbar-context">
+              <span className="gf-desktop-topbar-dot" aria-hidden="true" />
+              <span className="gf-desktop-topbar-company">
+                {company?.name || "Minha empresa"}
+              </span>
+            </div>
+
             <div className="topbar-user">
-              {logoUrl && (
-                <Link href="/conta" className="company-mark" title={company?.name || "Empresa"}>
-                  <img src={logoUrl} alt="" className="company-logo" width={26} height={26} />
+              <GumoIADrawer companyName={company?.name || "Minha empresa"} />
+              <div className="gf-topbar-mobile-user">
+                {logoUrl && (
+                  <Link href="/conta" className="company-mark" title={company?.name || "Empresa"}>
+                    <img src={logoUrl} alt="" className="company-logo" width={26} height={26} />
+                  </Link>
+                )}
+                <Link href="/conta" className="avatar" title={`${user.name} — Conta`}>
+                  {initials(user.name)}
                 </Link>
-              )}
-              <Link href="/conta" className="avatar" title={`${user.name} — Conta`}>
-                {initials(user.name)}
-              </Link>
-              <form action={logout}>
-                <button type="submit" className="btn btn-ghost btn-sm">
-                  Sair
-                </button>
-              </form>
+                <form action={logout}>
+                  <button type="submit" className="btn btn-ghost btn-sm">
+                    Sair
+                  </button>
+                </form>
+              </div>
             </div>
           </div>
         </header>

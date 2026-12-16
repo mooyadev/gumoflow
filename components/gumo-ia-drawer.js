@@ -1,0 +1,567 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { parseMarkdownBlocks } from "@/lib/markdown";
+
+const QUICK_CHIPS = [
+  {
+    label: "Resumo de vendas do mês",
+    prompt:
+      "Faça um resumo objetivo das vendas deste mês e dos últimos 30 dias da minha empresa, destacando faturamento, ticket médio, conversão e principais clientes/produtos.",
+  },
+  {
+    label: "Alertas de estoque baixo",
+    prompt:
+      "Liste os produtos com estoque baixo ou zerado que precisam de reposição urgente, ordenados por prioridade.",
+  },
+  {
+    label: "Pedidos pendentes ou atrasados",
+    prompt:
+      "Quais pedidos ou orçamentos estão pendentes, abertos ou aguardando ação há mais tempo? Sugira o próximo passo para cada um.",
+  },
+  {
+    label: "Mensagem de cobrança pro WhatsApp",
+    prompt:
+      "Escreva uma mensagem educada e profissional pronta para copiar e colar no WhatsApp para cobrar/confirmar o pagamento de um pedido pendente (use os dados reais dos pedidos em aberto se houver).",
+  },
+];
+
+/**
+ * Símbolo oficial 04A (4 paths exatos) com acento gradiente Gumô IA (#7C3AED -> #06B6D4).
+ */
+function GumoIAIcon({ size = 20 }) {
+  const gradId = useId();
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 100 100"
+      fill="none"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="54.5" y1="54.5" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7C3AED" />
+          <stop offset="100%" stopColor="#06B6D4" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M 0 45.50 A 45.50 45.50 0 0 1 45.50 0 L 45.50 18.50 A 27.00 27.00 0 0 0 18.50 45.50 Z"
+        fill="currentColor"
+      />
+      <path
+        d="M 100 0 A 45.50 45.50 0 0 1 54.50 45.50 L 54.50 27.00 A 27.00 27.00 0 0 0 81.50 0 Z"
+        fill="currentColor"
+      />
+      <path
+        d="M 0 54.50 A 45.50 45.50 0 0 1 45.50 100 L 27.00 100 A 27.00 27.00 0 0 0 0 73.00 Z"
+        fill="currentColor"
+      />
+      <path
+        d="M 81.50 54.50 L 100 54.50 L 100 100 L 54.50 100 L 54.50 81.50 L 81.50 81.50 Z"
+        fill={`url(#${gradId})`}
+      />
+    </svg>
+  );
+}
+
+function renderInlineTokens(tokens, keyPrefix) {
+  return tokens.map((tok, idx) => {
+    const key = `${keyPrefix}-${idx}`;
+    switch (tok.type) {
+      case "code":
+        return (
+          <code key={key} className="gf-md-code">
+            {tok.text}
+          </code>
+        );
+      case "link":
+        return (
+          <a
+            key={key}
+            href={tok.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="gf-md-link"
+          >
+            {tok.label}
+          </a>
+        );
+      case "bold_italic":
+        return (
+          <strong key={key}>
+            <em>{renderInlineTokens(tok.children || [], `${key}-bi`)}</em>
+          </strong>
+        );
+      case "bold":
+        return (
+          <strong key={key} className="gf-md-strong">
+            {renderInlineTokens(tok.children || [], `${key}-b`)}
+          </strong>
+        );
+      case "italic":
+        return (
+          <em key={key}>
+            {renderInlineTokens(tok.children || [], `${key}-i`)}
+          </em>
+        );
+      case "text":
+      default:
+        return <span key={key}>{tok.text}</span>;
+    }
+  });
+}
+
+/**
+ * Renderizador seguro de Markdown em React (elementos React puros, sem HTML cru).
+ */
+export function MarkdownContent({ text }) {
+  const blocks = parseMarkdownBlocks(text);
+  if (blocks.length === 0) return null;
+
+  return (
+    <div className="gf-md-root">
+      {blocks.map((block, idx) => {
+        const key = `md-${idx}`;
+        switch (block.type) {
+          case "heading": {
+            const content = renderInlineTokens(block.tokens, `${key}-h`);
+            if (block.level <= 2) {
+              return (
+                <h2 key={key} className="gf-md-h2">
+                  {content}
+                </h2>
+              );
+            }
+            if (block.level === 3) {
+              return (
+                <h3 key={key} className="gf-md-h3">
+                  {content}
+                </h3>
+              );
+            }
+            return (
+              <h4 key={key} className="gf-md-h4">
+                {content}
+              </h4>
+            );
+          }
+          case "code_block":
+            return (
+              <pre key={key} className="gf-md-pre">
+                <code>{block.code}</code>
+              </pre>
+            );
+          case "hr":
+            return <hr key={key} className="gf-md-hr" />;
+          case "blockquote":
+            return (
+              <blockquote key={key} className="gf-md-quote">
+                {block.lines.map((lineTokens, li) => (
+                  <p key={`${key}-q-${li}`}>
+                    {renderInlineTokens(lineTokens, `${key}-q-${li}`)}
+                  </p>
+                ))}
+              </blockquote>
+            );
+          case "ul":
+            return (
+              <ul key={key} className="gf-md-list">
+                {block.items.map((itemTokens, li) => (
+                  <li key={`${key}-ul-${li}`}>
+                    {renderInlineTokens(itemTokens, `${key}-ul-${li}`)}
+                  </li>
+                ))}
+              </ul>
+            );
+          case "ol":
+            return (
+              <ol key={key} className="gf-md-list is-ordered">
+                {block.items.map((itemTokens, li) => (
+                  <li key={`${key}-ol-${li}`}>
+                    {renderInlineTokens(itemTokens, `${key}-ol-${li}`)}
+                  </li>
+                ))}
+              </ol>
+            );
+          case "paragraph":
+          default:
+            return (
+              <p key={key} className="gf-md-p">
+                {(block.lines || []).map((lineTokens, li) => (
+                  <span key={`${key}-p-${li}`}>
+                    {li > 0 && <br />}
+                    {renderInlineTokens(lineTokens, `${key}-p-${li}`)}
+                  </span>
+                ))}
+              </p>
+            );
+        }
+      })}
+    </div>
+  );
+}
+
+export function GumoIADrawer({ companyName = "Minha empresa" }) {
+  const pathname = usePathname() || "/pedidos";
+  const [open, setOpen] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [configured, setConfigured] = useState(true);
+  const [enabled, setEnabled] = useState(true);
+  const [modelName, setModelName] = useState("gemini-4-hydrogen");
+  const [usedThisMonth, setUsedThisMonth] = useState(0);
+  const [monthlyLimit, setMonthlyLimit] = useState(200);
+
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [copiedIndex, setCopiedIndex] = useState(-1);
+  const endRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    let cancelled = false;
+    setStatusLoading(true);
+    fetch("/api/ai/chat", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        if (typeof data.configured === "boolean") setConfigured(data.configured);
+        if (typeof data.enabled === "boolean") setEnabled(data.enabled);
+        if (data.model) setModelName(data.model);
+        if (typeof data.usedThisMonth === "number") setUsedThisMonth(data.usedThisMonth);
+        if (typeof data.monthlyLimit === "number") setMonthlyLimit(data.monthlyLimit);
+      })
+      .catch(() => {
+        // mantém estado atual
+      })
+      .finally(() => {
+        if (!cancelled) setStatusLoading(false);
+      });
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (open && endRef.current) {
+      endRef.current.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [messages, sending, open]);
+
+  const quotaReached = monthlyLimit > 0 && usedThisMonth >= monthlyLimit;
+  const quotaPct = monthlyLimit > 0 ? Math.min(100, Math.round((usedThisMonth / monthlyLimit) * 100)) : 0;
+
+  const copyReply = async (idx, text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIndex(idx);
+      setTimeout(() => {
+        setCopiedIndex((prev) => (prev === idx ? -1 : prev));
+      }, 1800);
+    } catch {
+      // ignora erro de clipboard
+    }
+  };
+
+  const sendMessage = async (overrideText) => {
+    const messageText = String(overrideText ?? input).trim();
+    if (!messageText || sending || !enabled || quotaReached) return;
+
+    const historySnapshot = messages.slice(-12).map((m) => ({
+      role: m.role,
+      text: m.text,
+    }));
+
+    setInput("");
+    setError("");
+    setMessages((prev) => [...prev, { role: "user", text: messageText }]);
+    setSending(true);
+
+    try {
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: messageText,
+          history: historySnapshot,
+          pathname,
+        }),
+      });
+      const data = await res.json();
+
+      if (typeof data?.configured === "boolean") setConfigured(data.configured);
+      if (typeof data?.enabled === "boolean") setEnabled(data.enabled);
+      if (data?.model) setModelName(data.model);
+      if (typeof data?.usedThisMonth === "number") setUsedThisMonth(data.usedThisMonth);
+      if (typeof data?.monthlyLimit === "number") setMonthlyLimit(data.monthlyLimit);
+
+      if (!res.ok) {
+        setError(data?.error || "Não foi possível obter resposta da Gumô IA.");
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            text: data.reply || "Sem resposta retornada.",
+            model: data.model || modelName,
+          },
+        ]);
+      }
+    } catch {
+      setError("Falha de conexão ao consultar a Gumô IA. Tente novamente.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="gf-ia-trigger"
+        onClick={() => setOpen(true)}
+        aria-label="Abrir co-piloto Gumô IA"
+        aria-expanded={open}
+      >
+        <span className="gf-ia-trigger-icon">
+          <GumoIAIcon size={17} />
+        </span>
+        <span className="gf-ia-trigger-label">Gumô IA</span>
+      </button>
+
+      {open && (
+        <>
+          <div
+            className="gf-ia-backdrop"
+            onClick={() => setOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            className="gf-ia-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Gumô IA — Co-piloto do Gumô Flow"
+          >
+            <div className="gf-ia-header">
+              <div className="gf-ia-header-left">
+                <span className="gf-ia-brand-badge">
+                  <GumoIAIcon size={20} />
+                </span>
+                <div>
+                  <div className="gf-ia-title-row">
+                    <strong>Gumô IA</strong>
+                    <span
+                      className={`gf-ia-status-pill ${
+                        !enabled
+                          ? "is-danger"
+                          : configured
+                          ? "is-ok"
+                          : "is-warn"
+                      }`}
+                    >
+                      <span className="gf-ia-status-dot" />
+                      {!enabled
+                        ? "Add-on inativo"
+                        : statusLoading
+                        ? "Verificando..."
+                        : configured
+                        ? "Gemini Conectado"
+                        : "Chave API pendente"}
+                    </span>
+                  </div>
+                  <div className="gf-ia-subtitle">
+                    {companyName} · <span className="mono">{modelName}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="gf-ia-header-actions">
+                {messages.length > 0 && (
+                  <button
+                    type="button"
+                    className="gf-ia-ghost-btn"
+                    onClick={() => {
+                      setMessages([]);
+                      setError("");
+                    }}
+                    title="Limpar conversa"
+                  >
+                    Limpar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="gf-ia-close-btn"
+                  onClick={() => setOpen(false)}
+                  aria-label="Fechar Gumô IA"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Barra discreta de cota mensal (Add-on Pro) */}
+            <div className="gf-ia-quota-bar">
+              <div className="gf-ia-quota-row">
+                <span className="gf-ia-quota-label">Uso mensal do Add-on</span>
+                <span
+                  className={`gf-ia-quota-count mono ${
+                    quotaReached ? "is-danger" : quotaPct >= 80 ? "is-warn" : ""
+                  }`}
+                >
+                  {usedThisMonth} / {monthlyLimit} msgs no mês
+                </span>
+              </div>
+              <div className="gf-ia-quota-track" aria-hidden="true">
+                <div
+                  className={`gf-ia-quota-fill ${
+                    quotaReached ? "is-danger" : quotaPct >= 80 ? "is-warn" : ""
+                  }`}
+                  style={{ width: `${quotaPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="gf-ia-body">
+              {!enabled && (
+                <div className="gf-ia-notice is-danger">
+                  <strong>Add-on Gumô IA desabilitado</strong>
+                  <p>
+                    Habilite <code>GUMO_IA_ENABLED=true</code> ou ative o Add-on Pro da sua conta
+                    para liberar o co-piloto.
+                  </p>
+                </div>
+              )}
+
+              {enabled && !configured && (
+                <div className="gf-ia-notice is-warn">
+                  <strong>GEMINI_API_KEY pendente</strong>
+                  <p>
+                    Configure a chave da Gemini API no Worker para ativar respostas em tempo real
+                    conectadas aos pedidos e estoque da sua empresa:
+                  </p>
+                  <code className="gf-ia-cmd">npx wrangler secret put GEMINI_API_KEY</code>
+                </div>
+              )}
+
+              {messages.length === 0 && (
+                <div className="gf-ia-welcome">
+                  <div className="gf-ia-welcome-title">Como posso ajudar na operação hoje?</div>
+                  <p className="gf-ia-welcome-desc">
+                    Analiso vendas, pedidos em aberto, estoque baixo e escrevo mensagens prontas
+                    para você colar no WhatsApp.
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <div className="gf-ia-chips-label">Atalhos rápidos</div>
+                <div className="gf-ia-chips">
+                  {QUICK_CHIPS.map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      className="gf-ia-chip"
+                      disabled={sending || !enabled || quotaReached}
+                      onClick={() => sendMessage(chip.prompt)}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {messages.length > 0 && (
+                <div className="gf-ia-messages" aria-live="polite">
+                  {messages.map((msg, idx) => (
+                    <div
+                      key={`${msg.role}-${idx}`}
+                      className={`gf-ia-bubble ${
+                        msg.role === "user" ? "is-user" : "is-assistant"
+                      }`}
+                    >
+                      {msg.role === "user" ? (
+                        <div className="gf-ia-user-text">{msg.text}</div>
+                      ) : (
+                        <>
+                          <MarkdownContent text={msg.text} />
+                          <div className="gf-ia-bubble-foot">
+                            <span className="gf-ia-bubble-model mono">
+                              {msg.model || modelName}
+                            </span>
+                            <button
+                              type="button"
+                              className="gf-ia-copy-btn"
+                              onClick={() => copyReply(idx, msg.text)}
+                            >
+                              {copiedIndex === idx ? "Copiado ✓" : "Copiar"}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))}
+
+                  {sending && (
+                    <div className="gf-ia-bubble is-assistant is-loading">
+                      <span className="gf-ia-thinking-dot" />
+                      <span>Analisando pedidos, estoque e vendas...</span>
+                    </div>
+                  )}
+                  <div ref={endRef} />
+                </div>
+              )}
+
+              {error && (
+                <div className="gf-ia-error" role="alert">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <form
+              className="gf-ia-footer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendMessage();
+              }}
+            >
+              <input
+                type="text"
+                className="gf-ia-input"
+                placeholder={
+                  !enabled
+                    ? "Add-on Gumô IA desabilitado..."
+                    : quotaReached
+                    ? "Cota mensal atingida..."
+                    : "Pergunte sobre vendas, estoque ou peça uma mensagem..."
+                }
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                disabled={sending || !enabled || quotaReached}
+              />
+              <button
+                type="submit"
+                className="gf-ia-send-btn"
+                disabled={sending || !enabled || quotaReached || !input.trim()}
+              >
+                {sending ? "..." : "Enviar"}
+              </button>
+            </form>
+          </aside>
+        </>
+      )}
+    </>
+  );
+}

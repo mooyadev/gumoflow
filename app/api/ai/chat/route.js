@@ -1,0 +1,127 @@
+import { getUser } from "@/lib/auth";
+import { getActiveCompany } from "@/lib/company";
+import { getDB } from "@/lib/db";
+import {
+  countMonthlyAiUsage,
+  getCurrentMonthKey,
+  resolveGumoIAConfig,
+  runFlowGumoIAChat,
+} from "@/lib/gumo-ia";
+import { getCompanyRole } from "@/lib/roles";
+
+export async function GET() {
+  const user = await getUser();
+  if (!user) {
+    return Response.json({ error: "Faça login para usar a Gumô IA." }, { status: 401 });
+  }
+
+  const config = await resolveGumoIAConfig();
+  let usedThisMonth = 0;
+
+  try {
+    const db = await getDB();
+    usedThisMonth = await countMonthlyAiUsage(db, user.email, getCurrentMonthKey());
+  } catch {
+    usedThisMonth = 0;
+  }
+
+  return Response.json({
+    configured: config.configured,
+    enabled: config.enabled,
+    model: config.model,
+    usedThisMonth,
+    monthlyLimit: config.monthlyLimit,
+  });
+}
+
+export async function POST(request) {
+  const user = await getUser();
+  if (!user) {
+    return Response.json({ error: "Faça login para usar a Gumô IA." }, { status: 401 });
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "Payload JSON inválido." }, { status: 400 });
+  }
+
+  const message = String(body?.message ?? body?.prompt ?? "").trim();
+  const history = Array.isArray(body?.history) ? body.history : [];
+  const pathname = String(body?.pathname || "/pedidos").slice(0, 120);
+
+  let db = null;
+  let company = null;
+  let userRole = "vendedor";
+
+  try {
+    db = await getDB();
+    company = await getActiveCompany(user.id);
+    if (company?.id) {
+      userRole = await getCompanyRole(user, company.id);
+    }
+  } catch {
+    // Segue com fallback seguro para que a resposta de configuração/erro seja clara.
+  }
+
+  const result = await runFlowGumoIAChat({
+    message,
+    history,
+    db,
+    companyId: company?.id ?? null,
+    companyName: company?.name || "",
+    userEmail: user.email,
+    userName: user.name || "",
+    userRole,
+    pathname,
+  });
+
+  if (!result.enabled) {
+    return Response.json(
+      {
+        error: result.error,
+        configured: result.configured,
+        enabled: false,
+        model: result.model,
+        usedThisMonth: result.usedThisMonth,
+        monthlyLimit: result.monthlyLimit,
+      },
+      { status: 403 },
+    );
+  }
+
+  if (!result.configured) {
+    return Response.json({
+      reply: result.reply,
+      model: result.model,
+      configured: false,
+      enabled: true,
+      usedThisMonth: result.usedThisMonth,
+      monthlyLimit: result.monthlyLimit,
+    });
+  }
+
+  if (result.error) {
+    return Response.json(
+      {
+        error: result.error,
+        model: result.model,
+        configured: result.configured,
+        enabled: result.enabled,
+        usedThisMonth: result.usedThisMonth,
+        monthlyLimit: result.monthlyLimit,
+      },
+      { status: result.statusCode || 502 },
+    );
+  }
+
+  return Response.json({
+    reply: result.reply,
+    model: result.model,
+    configured: true,
+    enabled: true,
+    usedThisMonth: result.usedThisMonth,
+    monthlyLimit: result.monthlyLimit,
+  });
+}
