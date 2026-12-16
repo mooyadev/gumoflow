@@ -32,10 +32,9 @@ function formatBRLParts(cents) {
 
 export default async function CatalogPage({ searchParams }) {
   const user = await requireUser();
-  const company = await requireCompany(user.id);
+  const [company, params] = await Promise.all([requireCompany(user.id), searchParams]);
   const role = await getCompanyRole(user, company.id);
   const canEdit = role === "dono";
-  const params = await searchParams;
   const query = String(params?.q ?? "").trim();
   const stockFilter = params?.filtro === "baixo" ? "baixo" : "todos";
   const ok = MESSAGES[params?.ok];
@@ -45,8 +44,10 @@ export default async function CatalogPage({ searchParams }) {
   const allProducts = await all(
     `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.min_stock, p.active,
             p.image_url${costColumn},
-            EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id) AS has_image
+            CASE WHEN pi.product_id IS NOT NULL THEN 1 ELSE 0 END AS has_image,
+            pi.updated_at AS image_updated_at
        FROM products p
+       LEFT JOIN product_images pi ON pi.product_id = p.id
       WHERE p.company_id = ? AND p.active = 1
       ORDER BY p.category, p.name`,
     [company.id],

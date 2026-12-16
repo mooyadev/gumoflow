@@ -2386,3 +2386,218 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Feedback instantâneo de navegação (Sidebar + Skeleton H2) ---------- */
+.gf-app-v2 .gf-nav-item.is-pending {
+  position: relative;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.gf-app-v2 .gf-nav-item.is-pending::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  margin-left: auto;
+  flex-shrink: 0;
+  animation: gfPulseDot 0.9s ease-in-out infinite;
+}
+
+.gf-app-v2 .gf-nav-item.is-pending:has(.gf-nav-badge)::after {
+  margin-left: 4px;
+}
+
+@keyframes gfPulseDot {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes gfShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.gf-loading-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.gf-skel {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--surface-track) 25%,
+    var(--surface-hover) 50%,
+    var(--surface-track) 75%
+  );
+  background-size: 200% 100%;
+  animation: gfShimmer 1.35s ease-in-out infinite;
+}
+
+.gf-skel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gf-skel-title {
+  width: 170px;
+  height: 28px;
+  border-radius: 9px;
+}
+
+.gf-skel-subtitle {
+  width: 280px;
+  max-width: 72vw;
+  height: 15px;
+}
+
+.gf-skel-btn {
+  width: 148px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.gf-skel-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gf-skel-label {
+  width: 112px;
+  height: 13px;
+}
+
+.gf-skel-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.gf-skel-value {
+  width: 138px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.gf-skel-meta {
+  width: 154px;
+  height: 12px;
+}
+
+.gf-skel-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.gf-skel-pill {
+  width: 84px;
+  height: 34px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.gf-skel-pill.is-wide {
+  width: 102px;
+}
+
+.gf-skel-search {
+  width: 260px;
+  max-width: 100%;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.gf-skel-table {
+  margin-top: 4px;
+}
+
+.gf-skel-head-cell {
+  width: 140px;
+  height: 16px;
+}
+
+.gf-skel-head-pill {
+  width: 72px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.gf-skel-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.gf-skel-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1.8fr) 110px 96px;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 20px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.gf-skel-cell {
+  height: 16px;
+}
+
+.gf-skel-cell.is-code {
+  width: 58px;
+}
+
+.gf-skel-cell.is-main {
+  width: 68%;
+}
+
+.gf-skel-cell.is-badge {
+  width: 88px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.gf-skel-cell.is-num {
+  width: 80px;
+  justify-self: end;
+}
+
+@media (max-width: 960px) {
+  .gf-skel-search {
+    width: 100%;
+  }
+
+  .gf-skel-row {
+    grid-template-columns: 64px minmax(0, 1fr) 82px;
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .gf-skel-cell.is-badge {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-skel,
+  .gf-app-v2 .gf-nav-item.is-pending::after {
+    animation: none;
+  }
+}
+

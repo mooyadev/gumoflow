@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -15,6 +16,37 @@ export function SidebarNav({
   lowStock = 0,
 }) {
   const pathname = usePathname();
+  const [pendingPath, setPendingPath] = useState(null);
+
+  useEffect(() => {
+    setPendingPath(null);
+  }, [pathname]);
+
+  function handleNavClick(href, event) {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
+      return;
+    }
+    if (pathname !== href) {
+      setPendingPath(href);
+    }
+  }
+
+  function itemClass(href) {
+    const active = pendingPath ? pendingPath === href : isActive(pathname, href);
+    const pending = pendingPath === href && !isActive(pathname, href);
+    return `gf-nav-item${active ? " is-active" : ""}${pending ? " is-pending" : ""}`;
+  }
+
+  function isCurrent(href) {
+    const active = pendingPath ? pendingPath === href : isActive(pathname, href);
+    return active ? "page" : undefined;
+  }
 
   return (
     <nav className="gf-sidenav" aria-label="Menu principal">
@@ -23,7 +55,9 @@ export function SidebarNav({
 
         <Link
           href="/pedidos"
-          className={`gf-nav-item${isActive(pathname, "/pedidos") ? " is-active" : ""}`}
+          className={itemClass("/pedidos")}
+          aria-current={isCurrent("/pedidos")}
+          onClick={(event) => handleNavClick("/pedidos", event)}
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -41,7 +75,9 @@ export function SidebarNav({
 
         <Link
           href="/catalogo"
-          className={`gf-nav-item${isActive(pathname, "/catalogo") ? " is-active" : ""}`}
+          className={itemClass("/catalogo")}
+          aria-current={isCurrent("/catalogo")}
+          onClick={(event) => handleNavClick("/catalogo", event)}
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
@@ -58,7 +94,9 @@ export function SidebarNav({
 
         <Link
           href="/clientes"
-          className={`gf-nav-item${isActive(pathname, "/clientes") ? " is-active" : ""}`}
+          className={itemClass("/clientes")}
+          aria-current={isCurrent("/clientes")}
+          onClick={(event) => handleNavClick("/clientes", event)}
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -76,7 +114,9 @@ export function SidebarNav({
         {canReport && (
           <Link
             href="/relatorios"
-            className={`gf-nav-item${isActive(pathname, "/relatorios") ? " is-active" : ""}`}
+            className={itemClass("/relatorios")}
+            aria-current={isCurrent("/relatorios")}
+            onClick={(event) => handleNavClick("/relatorios", event)}
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <line x1="18" y1="20" x2="18" y2="10" />
@@ -90,7 +130,9 @@ export function SidebarNav({
         {isOwner && (
           <Link
             href="/usuarios"
-            className={`gf-nav-item${isActive(pathname, "/usuarios") ? " is-active" : ""}`}
+            className={itemClass("/usuarios")}
+            aria-current={isCurrent("/usuarios")}
+            onClick={(event) => handleNavClick("/usuarios", event)}
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -101,7 +143,9 @@ export function SidebarNav({
 
         <Link
           href="/conta"
-          className={`gf-nav-item${isActive(pathname, "/conta") ? " is-active" : ""}`}
+          className={itemClass("/conta")}
+          aria-current={isCurrent("/conta")}
+          onClick={(event) => handleNavClick("/conta", event)}
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />

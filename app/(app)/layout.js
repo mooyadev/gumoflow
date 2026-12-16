@@ -28,19 +28,22 @@ function initials(name) {
 
 export default async function AppLayout({ children }) {
   const user = await requireUser();
-  const companies = await listCompanies(user.id);
-  const company = await getActiveCompany(user.id);
+  const [companies, company] = await Promise.all([
+    listCompanies(user.id),
+    getActiveCompany(user.id),
+  ]);
   const { mode: themeMode, accent: themeAccent } = resolveCompanyTheme(company);
-  const canReport = company ? (await getCompanyRole(user, company.id)) === "dono" : false;
   const logoUrl = company?.hasLogo
     ? `/empresa/logo?v=${encodeURIComponent(company.version)}`
     : null;
 
+  let canReport = false;
   let pendingQuotes = 0;
   let lowStock = 0;
 
   if (company?.id) {
-    const [qRow, sRow] = await Promise.all([
+    const [role, qRow, sRow] = await Promise.all([
+      getCompanyRole(user, company.id),
       get(
         "SELECT COUNT(*) AS total FROM orders WHERE company_id = ? AND status = 'orcamento'",
         [company.id],
@@ -50,6 +53,7 @@ export default async function AppLayout({ children }) {
         [company.id],
       ),
     ]);
+    canReport = role === "dono";
     pendingQuotes = Number(qRow?.total ?? 0);
     lowStock = Number(sRow?.total ?? 0);
   }
