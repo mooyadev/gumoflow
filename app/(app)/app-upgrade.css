@@ -512,7 +512,7 @@ body:has(.gf-app-v2[data-theme="dark"]) {
   border: 1px solid var(--ok-border);
 }
 
-@media (min-width: 861px) {
+@media (min-width: 961px) {
   .gf-app-v2 .shell {
     max-width: 1840px !important;
     width: 100% !important;
@@ -545,6 +545,50 @@ body:has(.gf-app-v2[data-theme="dark"]) {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* ---------- Controles do Drawer Mobile ---------- */
+.gf-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gf-menu-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.gf-menu-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.gf-menu-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.gf-side-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gf-drawer-close,
+.gf-drawer-backdrop {
+  display: none;
 }
 
 /* ---------- Sidebar ---------- */
@@ -2136,18 +2180,157 @@ body:has(.gf-app-v2[data-theme="dark"]) {
   font-weight: 600;
 }
 
-/* ---------- Responsividade Mobile ---------- */
-@media (max-width: 860px) {
+/* ---------- Responsividade Mobile (<= 960px) ---------- */
+@media (max-width: 960px) {
+  .gf-app-v2 {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  /* Sidebar oculta fora da tela por padrão como drawer deslizante */
+  .gf-app-v2 .sidebar.gf-sidebar-v2 {
+    display: flex !important;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 60;
+    width: min(296px, 84vw);
+    max-width: 100%;
+    height: 100dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background-color: var(--surface);
+    border-right: 1px solid var(--border);
+    transform: translateX(-100%);
+    visibility: hidden;
+    pointer-events: none;
+    box-shadow: none;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 220ms ease;
+  }
+
+  .gf-app-v2[data-drawer="open"] .sidebar.gf-sidebar-v2 {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.36);
+  }
+
+  /* Overlay escuro clicável para fechar o drawer */
+  .gf-app-v2 .gf-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(9, 9, 15, 0.54);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 200ms ease, visibility 200ms ease;
+  }
+
+  .gf-app-v2[data-drawer="open"] .gf-drawer-backdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .gf-app-v2 .gf-drawer-close {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .gf-app-v2 .gf-drawer-close:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+
+  /* Barra superior mobile (claro e escuro) */
+  .gf-app-v2 .topbar {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .gf-app-v2[data-theme="dark"] .topbar {
+    background: rgba(18, 19, 31, 0.94);
+  }
+
+  .gf-app-v2 .topbar-inner {
+    padding: 9px 14px;
+    gap: 10px;
+  }
+
+  .gf-app-v2 .topbar .brand {
+    padding: 0;
+  }
+
+  .gf-app-v2 .topbar .brand-img {
+    height: 28px;
+    width: auto;
+  }
+
+  /* Conteúdo principal ocupa 100% da largura sem corte lateral */
+  .gf-app-v2 .content {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  .gf-app-v2 .shell {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 18px 16px 104px;
+    box-sizing: border-box;
+  }
+
   .gf-app-v2 .page-head {
     flex-direction: column;
     align-items: flex-start;
   }
-  .gf-kpi-grid,
-  .gf-kpi-grid-4 {
+
+  .gf-app-v2 .gf-head-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .gf-app-v2 .gf-kpi-grid,
+  .gf-app-v2 .gf-kpi-grid-4 {
     grid-template-columns: 1fr;
     gap: 10px;
   }
-  .gf-filter-track {
+
+  .gf-app-v2 .gf-kpi-card,
+  .gf-app-v2 .card,
+  .gf-app-v2 .gf-table-card,
+  .gf-app-v2 .gf-item-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .gf-app-v2 .gf-toolbar {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .gf-app-v2 .gf-filter-track {
     display: flex;
     width: 100%;
     max-width: 100%;
@@ -2156,41 +2339,50 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
-  .gf-filter-track::-webkit-scrollbar {
+
+  .gf-app-v2 .gf-filter-track::-webkit-scrollbar {
     display: none;
   }
-  .gf-filter-track .gf-pill {
+
+  .gf-app-v2 .gf-filter-track .gf-pill {
     flex-shrink: 0;
     white-space: nowrap;
   }
-  .gf-table-head {
+
+  .gf-app-v2 .gf-table-head {
     padding: 14px 16px;
   }
-  .gf-table-card .table thead th,
-  .gf-table-card .table tbody td {
+
+  .gf-app-v2 .gf-table-card .table thead th,
+  .gf-app-v2 .gf-table-card .table tbody td {
     padding: 12px 14px;
   }
-  .gf-search-form,
-  .gf-search-wrap {
+
+  .gf-app-v2 .gf-search-form,
+  .gf-app-v2 .gf-search-wrap {
     width: 100%;
   }
-  .gf-product-grid,
-  .gf-client-grid {
+
+  .gf-app-v2 .gf-product-grid,
+  .gf-app-v2 .gf-client-grid {
     grid-template-columns: 1fr;
   }
-  .gf-pix-layout {
+
+  .gf-app-v2 .gf-pix-layout {
     grid-template-columns: 1fr;
   }
-  .gf-theme-presets {
+
+  .gf-app-v2 .gf-theme-presets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .gf-theme-fine {
+
+  .gf-app-v2 .gf-theme-fine {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 480px) {
-  .gf-theme-presets {
+  .gf-app-v2 .gf-theme-presets {
     grid-template-columns: 1fr;
   }
 }

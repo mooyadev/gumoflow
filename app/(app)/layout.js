@@ -7,6 +7,11 @@ import { getCompanyRole } from "@/lib/roles";
 import { resolveCompanyTheme } from "@/lib/themes";
 import { BrandLogo } from "./brand-logo";
 import { setActiveCompany } from "./conta/actions";
+import {
+  MobileDrawerBackdrop,
+  MobileDrawerClose,
+  MobileMenuButton,
+} from "./mobile-drawer";
 import { NavLinks } from "./nav";
 import { SidebarNav } from "./sidebar-nav";
 import "./app-upgrade.css";
@@ -59,11 +64,16 @@ export default async function AppLayout({ children }) {
       data-theme={themeMode}
       data-accent={themeAccent}
     >
-      <aside className="sidebar gf-sidebar-v2">
+      <MobileDrawerBackdrop />
+
+      <aside id="gf-sidebar" className="sidebar gf-sidebar-v2" aria-label="Navegação lateral">
         <div className="gf-side-top">
-          <Link href="/pedidos" className="brand gf-brand-mark">
-            <BrandLogo className="brand-img" width={146} height={32} maskId="gumoCutSide" />
-          </Link>
+          <div className="gf-side-brand-row">
+            <Link href="/pedidos" className="brand gf-brand-mark">
+              <BrandLogo className="brand-img" width={146} height={32} maskId="gumoCutSide" />
+            </Link>
+            <MobileDrawerClose />
+          </div>
 
           {company && (
             <details className="company-switch gf-company-top">
@@ -195,9 +205,12 @@ export default async function AppLayout({ children }) {
       <div className="content">
         <header className="topbar">
           <div className="topbar-inner">
-            <Link href="/pedidos" className="brand gf-brand-mark">
-              <BrandLogo className="brand-img" width={134} height={30} maskId="gumoCutTop" />
-            </Link>
+            <div className="gf-topbar-left">
+              <MobileMenuButton />
+              <Link href="/pedidos" className="brand gf-brand-mark">
+                <BrandLogo className="brand-img" width={134} height={30} maskId="gumoCutTop" />
+              </Link>
+            </div>
 
             <div className="topbar-user">
               {logoUrl && (
