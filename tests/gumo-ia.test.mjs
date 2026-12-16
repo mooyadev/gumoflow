@@ -520,17 +520,29 @@ test("5. Guardrails obrigatórios: ZERO PRAGMA no repo, wrangler.jsonc intacto, 
   assert.equal(wrangler.d1_databases?.[0]?.binding, "DB");
   assert.equal(wrangler.d1_databases?.[0]?.database_id, "9ebdeecc-681a-43b6-8bd1-e9a07cae00fa");
 
-  // Símbolo oficial 04A (4 paths exatos) preservado no BrandLogo e no drawer Gumô IA
+  // Símbolo oficial 04A (4 paths exatos) preservado no Gumô Flow (sidebar + favicons)
   const expectedPaths = [
     "M 0 45.50 A 45.50 45.50 0 0 1 45.50 0 L 45.50 18.50 A 27.00 27.00 0 0 0 18.50 45.50 Z",
     "M 100 0 A 45.50 45.50 0 0 1 54.50 45.50 L 54.50 27.00 A 27.00 27.00 0 0 0 81.50 0 Z",
     "M 0 54.50 A 45.50 45.50 0 0 1 45.50 100 L 27.00 100 A 27.00 27.00 0 0 0 0 73.00 Z",
     "M 81.50 54.50 L 100 54.50 L 100 100 L 54.50 100 L 54.50 81.50 L 81.50 81.50 Z",
   ];
-  for (const relPath of ["app/(app)/brand-logo.js", "components/gumo-ia-drawer.js"]) {
+  for (const relPath of ["app/(app)/brand-logo.js", "app/icon.svg", "public/favicon.svg"]) {
     const content = readFileSync(join(repoRoot, relPath), "utf8");
     for (const d of expectedPaths) {
       assert.equal(content.includes(d), true, `Path 04A ausente em ${relPath}`);
     }
   }
+
+  // Marca oficial da Gumô IA (G modular + peça L #7C3AED + estrela 4 pontas gradiente #7C3AED -> #06B6D4)
+  assert.equal(drawerSource.includes("M27.6 10.4A12.5 12.5 0 1 0 22.8 29.5"), true);
+  assert.equal(drawerSource.includes("M20 18.2H29.5V25.2C29.5 27.6 27.6 29.5 25.2 29.5H23.8"), true);
+  assert.equal(
+    drawerSource.includes(
+      "M17.5 11.8L18.85 16.15L23.2 17.5L18.85 18.85L17.5 23.2L16.15 18.85L11.8 17.5L16.15 16.15L17.5 11.8Z",
+    ),
+    true,
+  );
+  assert.equal(drawerSource.includes("#7C3AED"), true);
+  assert.equal(drawerSource.includes("#06B6D4"), true);
 });
