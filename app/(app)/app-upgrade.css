@@ -2725,6 +2725,23 @@ body:has(.gf-app-v2[data-theme="dark"]) {
   justify-content: center;
 }
 
+.gf-ia-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.gf-ia-wordmark-accent {
+  font-weight: 800;
+  background: linear-gradient(135deg, #7C3AED 0%, #06B6D4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
 /* Backdrop & Gaveta Lateral */
 .gf-ia-backdrop {
   position: fixed;
