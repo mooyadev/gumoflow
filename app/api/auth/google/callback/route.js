@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getSessionSecret, SESSION_COOKIE } from "@/lib/auth";
 import {
   createD1Session,
-  getRequestOrigin,
+  getOAuthRequestOrigin,
   getSessionCookieOptions,
   isSecureRequest,
 } from "@/lib/auth-session-core";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   const url = new URL(request.url);
-  const origin = getRequestOrigin(request);
+  const origin = getOAuthRequestOrigin(request);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
 

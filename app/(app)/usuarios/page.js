@@ -4,7 +4,7 @@ import { all } from "@/lib/db";
 import { cancelInvite, createInvite, deleteLogin } from "./actions";
 import ConfirmButton from "./confirm-button";
 import CopyLink from "./copy-link";
-import { EmailInvitePanel, SendAccessLinkButton } from "./email-invite-controls";
+import { EmailInvitePanel } from "./email-invite-controls";
 
 export const metadata = { title: "Usuários — Gumô Flow" };
 
@@ -180,6 +180,10 @@ export default async function UsersPage({ searchParams }) {
 
       <section className="card">
         <h2>Logins</h2>
+        <p className="muted small">
+          Por segurança, links de senha não são gerados para logins existentes. Para trocar a
+          senha, a pessoa usa &ldquo;Esqueci minha senha&rdquo; na tela de login.
+        </p>
         {users.map((item) => (
           <div key={item.id} className="user-row">
             <strong>{item.name}</strong>
@@ -192,7 +196,6 @@ export default async function UsersPage({ searchParams }) {
               {item.is_owner && item.id !== user.id && (
                 <span className="badge badge-plain">Dono</span>
               )}
-              <SendAccessLinkButton email={item.email} name={item.name} />
               {item.id !== user.id && !item.is_owner && (
                 <ConfirmButton
                   action={deleteLogin}

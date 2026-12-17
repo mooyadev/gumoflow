@@ -57,3 +57,12 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
 - **Contexto:** O Gumô Núcleo precisa acompanhar o consumo mensal de mensagens da Gumô IA por empresa cliente no Gumô Flow para gestão de cota (200 msgs/mês) e alertas proativos (>= 80%), sem acessar dados operacionais ou conversas privadas.
 - **Decisão:** Expor `GET /api/internal/ai-usage` autenticado por `Authorization: Bearer <NUCLEO_SYNC_TOKEN>` (comparação em tempo constante, fail-closed quando o secret não estiver configurado), agregando apenas contagens de `ai_usage_logs` por `company_id` e `month_key`.
 - **Consequências:** Privacidade preservada (zero conteúdo de conversa ou credenciais na resposta) e visibilidade operacional consolidada no Portal de Governança do Núcleo.
+
+---
+
+## ADR-007 — Origem fixa para links de e-mail, seed sem senha padrão e convite sem tomada de conta
+
+- **Contexto:** A auditoria pré-piloto apontou três riscos P0: senha padrão do seed (`admin@vendafacil.com`) e dados demo em produção; links com token montados a partir de `X-Forwarded-Host` (host forjável pelo cliente → envenenamento do link de redefinição); e convite para e-mail existente reativando a conta e gerando token/`inviteUrl`, permitindo que o admin de uma empresa assumisse a conta de usuário de outra empresa.
+- **Decisão:** (1) o seed só cria o admin com `SEED_PASSWORD` explícito e não semeia dados demo em produção sem `SEED_DEMO_DATA=1`; (2) links enviados por e-mail usam exclusivamente `env.APP_ORIGIN` (https) ou `https://flow.gumovibetech.com.br`, nunca cabeçalhos do cliente — o Google OAuth segue com a origem da própria requisição; (3) convite para e-mail existente nunca gera token, nunca reativa e nunca devolve `inviteUrl`; apenas o dono da plataforma vincula conta existente a outra empresa.
+- **Consequências:** Bancos novos sem `SEED_PASSWORD` nascem sem conta inicial (o owner existente no D1 de produção não é afetado). Ambientes de homologação precisam definir `APP_ORIGIN` para que os links apontem para o próprio domínio. Usuários existentes trocam a senha apenas por "Esqueci minha senha".
+

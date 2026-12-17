@@ -443,11 +443,17 @@ O deploy envia esse manifesto e depois marca o site como publicado.
 - A senha é definida em **Conta → Trocar senha**, com a senha atual.
 - `SEED_PASSWORD` vale **só na primeira criação do banco**, quando o usuário admin ainda não
 existe. Depois disso ela não muda a senha. Hoje o banco de produção não usa essa variável.
+- Sem `SEED_PASSWORD` (mínimo 8 caracteres) a conta `admin@vendafacil.com` **não é criada** — não
+existe senha padrão (v1.6.1).
 - A senha não fica em arquivo nem em variável: o banco guarda só o hash (`users.password_hash`).
 
 ### Variáveis
 - `SEED_PASSWORD` — opcional. Senha do usuário admin **na primeira criação do banco**. Não altera
-  uma senha já existente.
+  uma senha já existente. Sem ela, nenhuma conta inicial é criada.
+- `SEED_DEMO_DATA` — opcional. `1` permite semear clientes/produtos/pedidos de exemplo em produção
+  (fora de produção eles entram junto com o admin seed).
+- `APP_ORIGIN` — opcional. Origem `https://` usada nos links de convite e redefinição de senha.
+  Padrão: `https://flow.gumovibetech.com.br`. Nunca é lida de cabeçalhos da requisição.
 - `PREVIEW_HOST` — host da prévia, usado nas origens permitidas do Server Action.
 - `DB` — binding do D1, definido no `freebuff.wrangler.jsonc`.
 
