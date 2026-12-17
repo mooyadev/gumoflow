@@ -162,10 +162,22 @@ export default async function PublicOrderPage({ params, searchParams }) {
             </div>
 
             <div className="gf-pub-pix-body">
-              <div
-                className="gf-pub-qr"
-                dangerouslySetInnerHTML={{ __html: pixData.svg }}
-              />
+              <div className="gf-pub-qr">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox={`0 0 ${pixData.svgParts.viewSize} ${pixData.svgParts.viewSize}`}
+                  shapeRendering="crispEdges"
+                  role="img"
+                  aria-label={pixData.svgParts.ariaLabel}
+                >
+                  <rect
+                    width={pixData.svgParts.viewSize}
+                    height={pixData.svgParts.viewSize}
+                    fill={pixData.svgParts.lightColor}
+                  />
+                  <path d={pixData.svgParts.pathData} fill={pixData.svgParts.darkColor} />
+                </svg>
+              </div>
 
               <div className="gf-pub-pix-info">
                 <div>

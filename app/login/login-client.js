@@ -22,7 +22,7 @@ const LEGAL_COPY = {
   },
   termos: {
     title: "Termos de uso",
-    body: "O acesso ao Gumô Flow é restrito a usuários autorizados. Em caso de dúvidas ou suporte, entre em contato pelo e-mail gumovibetech@gmail.com.",
+    body: "O acesso ao Gumô Flow é restrito a usuários autorizados. Em caso de dúvidas ou suporte, entre em contato pelo e-mail suporte@gumovibetech.com.br.",
   },
 };
 

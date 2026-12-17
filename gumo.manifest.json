@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0",
+  "id": "gumoflow",
+  "name": "Gumô Flow",
+  "category": "saas",
+  "visibility": "public",
+  "version": "1.5.0",
+  "status": "producao",
+  "accentHex": "#2563EB",
+  "productionUrl": "https://flow.gumovibetech.com.br",
+  "healthUrl": "https://flow.gumovibetech.com.br/api/health",
+  "repository": "mooyadev/gumoflow",
+  "supportEmail": "suporte@gumovibetech.com.br",
+  "docs": {
+    "architecture": "docs/ARCHITECTURE.md",
+    "changelog": "docs/CHANGELOG.md",
+    "decisions": "docs/DECISIONS.md"
+  }
+}

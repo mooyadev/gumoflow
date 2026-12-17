@@ -1,11 +1,13 @@
 {
   "name": "venda-facil",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "guard": "node scripts/gumo-guard.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "next": "^16.4.6",
