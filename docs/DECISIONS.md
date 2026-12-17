@@ -49,3 +49,11 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
   - Expor `GET /api/health` público retornando `{ status, product, version, domain, timestamp }` sem dados sensíveis.
   - Automatizar verificações de governança e testes via `scripts/gumo-guard.mjs` e `.github/workflows/gumo-guard.yml`.
 - **Consequências:** Sincronização automática de versão entre o produto em produção e o monitoramento central da Gumô Vibe Tech, além de proteção contínua em cada Pull Request.
+
+---
+
+## ADR-006 — Telemetria Agregada de Consumo da Gumô IA para o Gumô Núcleo
+
+- **Contexto:** O Gumô Núcleo precisa acompanhar o consumo mensal de mensagens da Gumô IA por empresa cliente no Gumô Flow para gestão de cota (200 msgs/mês) e alertas proativos (>= 80%), sem acessar dados operacionais ou conversas privadas.
+- **Decisão:** Expor `GET /api/internal/ai-usage` autenticado por `Authorization: Bearer <NUCLEO_SYNC_TOKEN>` (comparação em tempo constante, fail-closed quando o secret não estiver configurado), agregando apenas contagens de `ai_usage_logs` por `company_id` e `month_key`.
+- **Consequências:** Privacidade preservada (zero conteúdo de conversa ou credenciais na resposta) e visibilidade operacional consolidada no Portal de Governança do Núcleo.

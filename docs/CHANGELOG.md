@@ -4,6 +4,17 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.5.1] — Bloco 3: Telemetria Interna de Consumo da Gumô IA
+
+### Adicionado
+- Endpoint interno `GET /api/internal/ai-usage` (`app/api/internal/ai-usage/route.js` + `lib/internal-ai-usage.js`), protegido por `Authorization: Bearer <NUCLEO_SYNC_TOKEN>`, retornando o agregado mensal de `ai_usage_logs` agrupado por empresa cliente (`company_id`, `company_name`, `month_key`, `messages_used`, `messages_limit`), sem expor conteúdo de conversas.
+- Suíte de testes `tests/internal-ai-usage.test.mjs` cobrindo autenticação Bearer (401 em ausência/erro/secret ausente) e agregação mensal por empresa.
+
+### Alterado
+- Versão sincronizada para `1.5.1` em `package.json`, `gumo.manifest.json` e `lib/health.js`.
+
+---
+
 ## [1.5.0] — Bloco 1: Governança, Sincronização, `/api/health` e Gumô IA
 
 ### Adicionado

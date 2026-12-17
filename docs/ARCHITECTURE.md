@@ -44,6 +44,9 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 - `/p/[token]` e `/p/[token]/pdf` — Página pública compartilhável do orçamento/pedido com aprovação online do cliente, download de PDF e pagamento via Pix BR Code (QR vetorial JSX seguro + Copia e Cola).
 - `GET /api/health` — Endpoint público de saúde e versão (`lib/health.js`, `app/api/health/route.js`), retornando HTTP `200` JSON sem dados sensíveis.
 
+### Rotas Internas (Integração Gumô Núcleo)
+- `GET /api/internal/ai-usage` — Endpoint protegido por `Authorization: Bearer <NUCLEO_SYNC_TOKEN>` (`lib/internal-ai-usage.js`, `app/api/internal/ai-usage/route.js`), retornando o agregado mensal de `ai_usage_logs` agrupado por empresa cliente (`company_id`, `company_name`, `month_key`, `messages_used`, `messages_limit`), sem expor conteúdo de conversas.
+
 ---
 
 ## 4. Modelo de Dados (Cloudflare D1 — `lib/db.js`)
