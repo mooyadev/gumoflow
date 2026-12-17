@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const origin = new URL(request.url).origin;

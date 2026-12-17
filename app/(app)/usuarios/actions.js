@@ -4,7 +4,8 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireUser, SESSION_COOKIE } from "@/lib/auth";
+import { getSessionSecret, requireUser, SESSION_COOKIE } from "@/lib/auth";
+import { createD1Session, getSessionCookieOptions } from "@/lib/auth-session-core";
 import { get, getDB, run } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 
@@ -111,6 +112,7 @@ export async function deleteLogin(formData) {
     db.prepare("DELETE FROM products WHERE company_id IN (SELECT id FROM companies WHERE user_id = ?)").bind(id),
     db.prepare("DELETE FROM clients WHERE company_id IN (SELECT id FROM companies WHERE user_id = ?)").bind(id),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+    db.prepare("DELETE FROM password_reset_tokens WHERE user_id = ?").bind(String(id)),
     // Tira o acesso às empresas compartilhadas, sem apagar os dados delas.
     db.prepare("DELETE FROM company_users WHERE user_id = ?").bind(id),
     db.prepare(
@@ -192,25 +194,14 @@ export async function acceptInvite(formData) {
   const created = await get("SELECT id FROM users WHERE email = ?", [invite.email]);
   if (!created) redirect(`${back}?erro=valido`);
 
-  const sessionToken = randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + THIRTY_DAYS * 1000)
-    .toISOString()
-    .replace("T", " ")
-    .slice(0, 19);
+  const sessionSecret = await getSessionSecret();
+  const session = await createD1Session(db, created.id, { sessionSecret });
 
-  await run("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)", [
-    sessionToken,
-    created.id,
-    expiresAt,
-  ]);
-
-  (await cookies()).set(SESSION_COOKIE, sessionToken, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: THIRTY_DAYS,
-    secure: process.env.NODE_ENV === "production",
-  });
+  (await cookies()).set(
+    SESSION_COOKIE,
+    session.cookieValue,
+    getSessionCookieOptions({ secure: process.env.NODE_ENV === "production" }),
+  );
 
   redirect("/pedidos");
 }

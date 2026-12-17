@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
-import { login } from "./actions";
 import { LoginClient } from "./login-client";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Entrar — Gumô Flow",
@@ -15,11 +16,5 @@ export default async function LoginPage({ searchParams }) {
   const errorCode = params?.erro ? String(params.erro) : null;
   const okCode = params?.ok ? String(params.ok) : null;
 
-  return (
-    <LoginClient
-      loginAction={login}
-      errorCode={errorCode}
-      okCode={okCode}
-    />
-  );
+  return <LoginClient errorCode={errorCode} okCode={okCode} />;
 }

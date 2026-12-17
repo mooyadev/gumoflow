@@ -4,6 +4,23 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.6.0] — Autenticação Oficial E-mail/Senha (PBKDF2) + Resend Transacional
+
+### Adicionado
+- Criptografia nativa via Web Crypto API em `lib/password.js`: PBKDF2-SHA256 (`100000` iterações, salt 16 bytes, formato `pbkdf2_sha256$100000$<salt_hex>$<hash_hex>` com retrocompatibilidade para hashes legados), comparação constant-time, validação de força de senha (mínimo 8 caracteres, 1 letra e 1 número), gerador de token 32 bytes e `sha256Hex`.
+- Migration D1 idempotente (`SCHEMA_VERSION = 3`, zero `PRAGMA `) em `lib/db.js`: colunas `auth_provider`, `password_updated_at` e `active` em `users`, tabela `password_reset_tokens` e tabela `auth_rate_limits`.
+- Helper transacional `lib/email-resend.js` usando `fetch("https://api.resend.com/emails")` (sem SDK pesado), remetente padrão `Gumô Flow <suporte@gumovibetech.com.br>`, templates Brand Identity v2.7 (`#09090F` / `#2563EB`) para Convite/Primeiro Acesso (48h) e Recuperação de Senha (1h), e tratamento gracioso quando `RESEND_API_KEY` está ausente.
+- Rotas de API de autenticação (`export const dynamic = "force-dynamic"`): `POST /api/auth/login` (rate limit 5 falhas / 15 min → HTTP 429, erro genérico anti-enumeração e cookie `HttpOnly` compartilhado com Google OAuth), `POST /api/auth/forgot-password` (resposta neutra HTTP 200 + token SHA-256 1h), `POST /api/auth/reset-password` (uso único + revogação de sessões) e `POST /api/auth/invite` (protegido para admin/owner + token 48h).
+- Telas oficiais `/esqueci-senha` e `/redefinir-senha` e atualização de `/login` no padrão 50/50 Split Login (canvas cinético 04A à esquerda, card limpo à direita, botão Google no topo, divisor, campos E-mail/Senha, rodapé exclusivo por convite sem cadastro público).
+- Botões discretos em `/usuarios` para "Convidar / Enviar link de acesso por e-mail" via `POST /api/auth/invite`.
+- Suíte de testes automatizados `tests/auth-email-resend.test.mjs`.
+
+### Alterado
+- `public/sw.js` atualizado para excluir explicitamente `/api/*`, `/login`, `/esqueci-senha` e `/redefinir-senha`.
+- Versão sincronizada para `1.6.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+
+---
+
 ## [1.5.1] — Bloco 3: Telemetria Interna de Consumo da Gumô IA
 
 ### Adicionado

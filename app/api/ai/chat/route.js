@@ -9,6 +9,8 @@ import {
 } from "@/lib/gumo-ia";
 import { getCompanyRole } from "@/lib/roles";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const user = await getUser();
   if (!user) {

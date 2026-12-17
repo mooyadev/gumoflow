@@ -1,14 +1,19 @@
-import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE } from "@/lib/auth";
-import { get, run } from "@/lib/db";
+import { getSessionSecret, SESSION_COOKIE } from "@/lib/auth";
+import {
+  createD1Session,
+  getRequestOrigin,
+  getSessionCookieOptions,
+  isSecureRequest,
+} from "@/lib/auth-session-core";
+import { get, getDB, run } from "@/lib/db";
 
-const THIRTY_DAYS = 60 * 60 * 24 * 30;
+export const dynamic = "force-dynamic";
 
 export async function GET(request) {
   const url = new URL(request.url);
-  const origin = url.origin;
+  const origin = getRequestOrigin(request);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
 
@@ -60,34 +65,32 @@ export async function GET(request) {
       return NextResponse.redirect(new URL("/login?erro=google", origin));
     }
 
-    // Segurança B2B: só permite login de e-mails já cadastrados na tabela users do D1
-    const user = await get("SELECT id FROM users WHERE lower(email) = ?", [email]);
-    if (!user) {
+    // Segurança B2B: só permite login de e-mails já cadastrados e ativos na tabela users do D1
+    const user = await get(
+      "SELECT id, password_hash, auth_provider, active FROM users WHERE lower(email) = ?",
+      [email],
+    );
+    if (!user || user.active === 0) {
       return NextResponse.redirect(new URL("/login?erro=google_sem_conta", origin));
     }
 
-    await run("DELETE FROM sessions WHERE expires_at <= datetime('now')");
+    const hasPassword = Boolean(user.password_hash && String(user.password_hash).trim());
+    const nextProvider = hasPassword ? "both" : "google";
+    if (user.auth_provider !== nextProvider) {
+      await run("UPDATE users SET auth_provider = ? WHERE id = ?", [nextProvider, user.id]);
+    }
 
-    const token = randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + THIRTY_DAYS * 1000)
-      .toISOString()
-      .replace("T", " ")
-      .slice(0, 19);
-
-    await run("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)", [
-      token,
-      user.id,
-      expiresAt,
-    ]);
+    const db = await getDB();
+    const sessionSecret = await getSessionSecret();
+    const session = await createD1Session(db, user.id, { sessionSecret });
+    const secure = process.env.NODE_ENV === "production" || isSecureRequest(request);
 
     const response = NextResponse.redirect(new URL("/pedidos", origin));
-    response.cookies.set(SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: THIRTY_DAYS,
-      secure: process.env.NODE_ENV === "production",
-    });
+    response.cookies.set(
+      SESSION_COOKIE,
+      session.cookieValue,
+      getSessionCookieOptions({ secure }),
+    );
     return response;
   } catch {
     return NextResponse.redirect(new URL("/login?erro=google", origin));
