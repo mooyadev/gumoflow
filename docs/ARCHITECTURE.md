@@ -40,7 +40,7 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 - `/usuarios` — Convites multi-usuário por empresa e papéis (`lib/roles.js`).
 
 ### Rotas Públicas
-- `/login`, `/recuperar`, `/convite/[token]` — Autenticação por e-mail/senha (PBKDF2 via Web Crypto em `lib/password.js`) e Google OAuth 2.0 (`/api/auth/google` e `/api/auth/google/callback`), com sessões persistidas em D1 (`sessions`).
+- `/login`, `/esqueci-senha`, `/redefinir-senha`, `/recuperar`, `/convite/[token]` — Autenticação no padrão **50/50 Split Login** (canvas cinético 04A à esquerda, card limpo à direita) com Google OAuth 2.0 (`/api/auth/google`, `/api/auth/google/callback`) e E-mail/Senha PBKDF2 (`lib/password.js`, `lib/auth-email.js`, `POST /api/auth/login`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/invite`), disparo transacional via Resend (`lib/email-resend.js`) e sessões `HttpOnly` com suporte a assinatura HMAC-SHA256 (`lib/auth-session-core.js`). Sem cadastro público aberto — acesso exclusivo por convite/tenant.
 - `/p/[token]` e `/p/[token]/pdf` — Página pública compartilhável do orçamento/pedido com aprovação online do cliente, download de PDF e pagamento via Pix BR Code (QR vetorial JSX seguro + Copia e Cola).
 - `GET /api/health` — Endpoint público de saúde e versão (`lib/health.js`, `app/api/health/route.js`), retornando HTTP `200` JSON sem dados sensíveis.
 
@@ -51,9 +51,9 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 
 ## 4. Modelo de Dados (Cloudflare D1 — `lib/db.js`)
 
-O schema é versionado em `app_meta` (`schema_version`) e inspecionado via `sqlite_master` (**zero uso de `PRAGMA `**), com cache por isolate do Worker (`schemaReady` / `schemaPromise`):
+O schema é versionado em `app_meta` (`schema_version = 3`) e inspecionado via `sqlite_master` (**zero uso de `PRAGMA `**), com cache por isolate do Worker (`schemaReady` / `schemaPromise`):
 
-- **Acesso & Multi-tenant:** `users`, `sessions`, `companies`, `company_users`, `invites`, `app_meta`.
+- **Acesso & Multi-tenant:** `users` (com `password_hash`, `auth_provider`, `password_updated_at`, `active`), `sessions`, `password_reset_tokens` (apenas `token_hash` SHA-256, validade 1h/48h e uso único `used_at`), `auth_rate_limits` (5 tentativas / 15 min), `companies`, `company_users`, `invites`, `app_meta`.
 - **Operação comercial:** `clients`, `products`, `product_images`, `orders`, `order_items`, `stock_movements`.
 - **Gumô IA (Add-on Pro):** `ai_usage_logs` (controle de cota mensal por `user_email` e `month_key` no fuso `America/Sao_Paulo`).
 

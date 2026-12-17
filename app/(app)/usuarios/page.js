@@ -4,6 +4,7 @@ import { all } from "@/lib/db";
 import { cancelInvite, createInvite, deleteLogin } from "./actions";
 import ConfirmButton from "./confirm-button";
 import CopyLink from "./copy-link";
+import { EmailInvitePanel, SendAccessLinkButton } from "./email-invite-controls";
 
 export const metadata = { title: "Usuários — Gumô Flow" };
 
@@ -137,6 +138,8 @@ export default async function UsersPage({ searchParams }) {
             </button>
           </div>
         </form>
+
+        <EmailInvitePanel companies={companies} />
       </section>
 
       <section className="card">
@@ -189,6 +192,7 @@ export default async function UsersPage({ searchParams }) {
               {item.is_owner && item.id !== user.id && (
                 <span className="badge badge-plain">Dono</span>
               )}
+              <SendAccessLinkButton email={item.email} name={item.name} />
               {item.id !== user.id && !item.is_owner && (
                 <ConfirmButton
                   action={deleteLogin}

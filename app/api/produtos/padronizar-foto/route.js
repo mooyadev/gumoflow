@@ -7,6 +7,7 @@ import { get } from "@/lib/db";
 import { canManageCompany } from "@/lib/roles";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 const MAX_UPLOAD_BYTES = 4_000_000;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);

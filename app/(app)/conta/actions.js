@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireUser, SESSION_COOKIE } from "@/lib/auth";
+import { getSessionSecret, requireUser, SESSION_COOKIE } from "@/lib/auth";
+import { extractSessionToken } from "@/lib/auth-session-core";
 import { canAccessCompany, COMPANY_COOKIE, getActiveCompany } from "@/lib/company";
 import { get, run } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
@@ -50,13 +51,16 @@ export async function changePassword(formData) {
     redirect("/conta?erro=atual");
   }
 
-  await run("UPDATE users SET password_hash = ? WHERE id = ?", [
+  await run("UPDATE users SET password_hash = ?, password_updated_at = ? WHERE id = ?", [
     await hashPassword(next),
+    new Date().toISOString(),
     user.id,
   ]);
 
   // Encerra as outras sessões desta conta e mantém a atual.
-  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
+  const cookieValue = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
+  const sessionSecret = await getSessionSecret();
+  const token = (await extractSessionToken(cookieValue, sessionSecret)) ?? "";
   await run("DELETE FROM sessions WHERE user_id = ? AND token <> ?", [user.id, token]);
 
   redirect("/conta?ok=senha");
