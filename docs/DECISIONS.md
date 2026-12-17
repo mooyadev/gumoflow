@@ -1,0 +1,51 @@
+# Decisões Arquiteturais (ADRs) — Gumô Flow
+
+Este registro documenta as principais decisões técnicas adotadas no **Gumô Flow** (`mooyadev/gumoflow`) e os motivos que as sustentam.
+
+---
+
+## ADR-001 — Cloudflare Workers + OpenNext + D1 sem `PRAGMA `
+
+- **Contexto:** O Gumô Flow precisa operar com custo previsível, baixa latência no Brasil e manutenção mínima de infraestrutura.
+- **Decisão:** Adotar Next.js App Router compilado via `@opennextjs/cloudflare` para Cloudflare Workers, usando **Cloudflare D1** (`binding: DB`) como banco relacional.
+- **Consequências:**
+  - Comandos `PRAGMA ` são rejeitados pelo D1 e foram completamente banidos.
+  - O controle de migrations usa a tabela `app_meta` (`schema_version`) e inspeção de colunas via `sqlite_master`, com cache por isolate para evitar sobrecarga por requisição.
+  - O guardrail `scripts/gumo-guard.mjs` bloqueia qualquer reintrodução de `PRAGMA ` no CI.
+
+---
+
+## ADR-002 — Multi-tenancy estrito por `company_id`
+
+- **Contexto:** O Gumô Flow é um SaaS público atendendo múltiplas PMEs no mesmo banco D1.
+- **Decisão:** Todas as entidades comerciais (`clients`, `products`, `orders`) são escopadas por `company_id`, com chaves únicas compostas `(company_id, code)` e `(company_id, number)` e verificação de pertencimento em todas as queries e no snapshot da Gumô IA.
+- **Consequências:** Nenhum dado de uma empresa vaza para outra em listagens, relatórios, PDFs ou respostas da IA.
+
+---
+
+## ADR-003 — QR Code Pix e Markdown 100% em JS puro e JSX seguro (Zero `dangerouslySetInnerHTML`)
+
+- **Contexto:** Dependências nativas de imagem/canvas falham na borda Cloudflare Workers, e injeção de HTML bruto (`dangerouslySetInnerHTML`) amplia a superfície de XSS.
+- **Decisão:**
+  - Implementar o gerador Pix EMVCo (`lib/pix.js`) e o encoder QR ISO/IEC 18004 (`lib/qr.js`) em JavaScript puro sem dependências externas, expondo `qrMatrixToSvgParts` para renderização direta em `<svg>` JSX (e a matriz para desenho vetorial no `pdf-lib`).
+  - Renderizar respostas da Gumô IA via parser declarativo (`lib/markdown.js`) em elementos React, bloqueando links inseguros.
+- **Consequências:** Zero `dangerouslySetInnerHTML` em todo o repositório, bundle leve na borda e segurança auditável pelo `gumo-guard.mjs`.
+
+---
+
+## ADR-004 — Co-piloto Gumô IA com cota mensal no D1 e retry automático 503/429
+
+- **Contexto:** Modelos generativos podem sofrer indisponibilidades transitórias (`503`/`429`) e o uso da IA precisa ser governável por plano (Add-on Pro).
+- **Decisão:** Usar a Gemini Interactions API v1 (`lib/gumo-ia.js`) com retry automático controlado em `503`/`429`, flag de habilitação (`GUMO_IA_ENABLED`) e registro de consumo mensal em `ai_usage_logs` no D1 com bloqueio HTTP `429` ao atingir `GUMO_IA_MONTHLY_LIMIT`.
+- **Consequências:** Experiência resiliente para o lojista e previsibilidade de custo de API.
+
+---
+
+## ADR-005 — Governança Bloco 1, domínio próprio e `/api/health` padronizado
+
+- **Contexto:** O ecossistema Gumô Vibe Tech passou a operar sob domínios próprios `*.gumovibetech.com.br` com monitoramento centralizado de uptime e versão pelo Cockpit interno.
+- **Decisão:**
+  - Adotar `gumo.manifest.json` (`schemaVersion: "1.0"`) como contrato de metadados do produto, sincronizado com `package.json` (`1.5.0`) e `GET /api/health`.
+  - Expor `GET /api/health` público retornando `{ status, product, version, domain, timestamp }` sem dados sensíveis.
+  - Automatizar verificações de governança e testes via `scripts/gumo-guard.mjs` e `.github/workflows/gumo-guard.yml`.
+- **Consequências:** Sincronização automática de versão entre o produto em produção e o monitoramento central da Gumô Vibe Tech, além de proteção contínua em cada Pull Request.

@@ -1,0 +1,68 @@
+# Arquitetura — Gumô Flow
+
+> **Produto:** Gumô Flow (`gumoflow`) · **Categoria:** SaaS Público  
+> **Produção:** `https://flow.gumovibetech.com.br` · **Health:** `https://flow.gumovibetech.com.br/api/health`  
+> **Repositório:** `mooyadev/gumoflow` · **Suporte:** `suporte@gumovibetech.com.br`
+
+---
+
+## 1. Visão Geral
+
+O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle de estoque da **Gumô Vibe Tech**, equipado com co-piloto contextual **Gumô IA** (Add-on Pro). A aplicação roda integralmente na borda da **Cloudflare Workers** via `@opennextjs/cloudflare` sobre **Next.js 16 (App Router)**, **React 19** e banco relacional **Cloudflare D1** (`gumo-flow-db`).
+
+---
+
+## 2. Stack e Infraestrutura
+
+| Camada | Tecnologia | Localização |
+| --- | --- | --- |
+| Framework web | Next.js 16 (App Router, Server Components + Server Actions) | `app/` |
+| Runtime de borda | Cloudflare Workers via `@opennextjs/cloudflare` | `wrangler.jsonc`, `open-next.config.ts` |
+| Banco de dados | Cloudflare D1 (`binding: DB`, `gumo-flow-db`, zero `PRAGMA `) | `lib/db.js` |
+| PDF nativo | `pdf-lib` (geração vetorial com fotos de produto e QR Pix) | `lib/order-pdf.js` |
+| Pix BR Code & QR | Gerador EMVCo/BCB puro + QR ISO/IEC 18004 puro (zero libs nativas) | `lib/pix.js`, `lib/qr.js` |
+| Inteligência Artificial | Gemini Interactions API v1 (`gemini-4-hydrogen`, retry 503/429) + padronização de foto | `lib/gumo-ia.js`, `app/api/ai/chat/route.js`, `app/api/produtos/padronizar-foto/route.js` |
+| PWA | Web App Manifest + Service Worker | `app/manifest.js`, `app/pwa.js`, `public/sw.js` |
+| Governança & CI | Manifesto + Gumô Guard + GitHub Actions | `gumo.manifest.json`, `scripts/gumo-guard.mjs`, `.github/workflows/gumo-guard.yml` |
+
+---
+
+## 3. Mapa de Rotas
+
+### Área Autenticada (`app/(app)/`)
+- `/pedidos` — Lista operacional de orçamentos/pedidos com filtro, busca, avanço rápido de status, duplicação e alerta de orçamento parado (`app/(app)/pedidos/`).
+- `/pedidos/novo` e `/pedidos/[id]` — Criação, edição, histórico e exportação de PDF (`/pedidos/[id]/pdf`) com logo da empresa, fotos e QR Code Pix.
+- `/catalogo` — Catálogo de produtos com SKU, custo/margem (visível para dono), controle de estoque mínimo, foto do produto (`/produtos/[id]/foto`) e padronização de foto via IA (`POST /api/produtos/padronizar-foto`).
+- `/clientes` — Cadastro de clientes com ativação/desativação e disparo rápido para WhatsApp (`lib/whatsapp.js`).
+- `/relatorios` — Métricas de faturamento, ticket médio, taxa de conversão e exportação CSV (`/relatorios/export`).
+- `/importar` — Importação em lote via CSV com download de modelo (`/importar/modelo`).
+- `/conta` — Dados e logo da empresa (`/empresa/logo`), configuração Pix DICT com teste ao vivo (`pix-form.js`), personalização de tema WCAG AA (`theme-form.js`), chave de recuperação (`recovery-form.js`) e backup JSON (`/conta/backup`).
+- `/usuarios` — Convites multi-usuário por empresa e papéis (`lib/roles.js`).
+
+### Rotas Públicas
+- `/login`, `/recuperar`, `/convite/[token]` — Autenticação por e-mail/senha (PBKDF2 via Web Crypto em `lib/password.js`) e Google OAuth 2.0 (`/api/auth/google` e `/api/auth/google/callback`), com sessões persistidas em D1 (`sessions`).
+- `/p/[token]` e `/p/[token]/pdf` — Página pública compartilhável do orçamento/pedido com aprovação online do cliente, download de PDF e pagamento via Pix BR Code (QR vetorial JSX seguro + Copia e Cola).
+- `GET /api/health` — Endpoint público de saúde e versão (`lib/health.js`, `app/api/health/route.js`), retornando HTTP `200` JSON sem dados sensíveis.
+
+---
+
+## 4. Modelo de Dados (Cloudflare D1 — `lib/db.js`)
+
+O schema é versionado em `app_meta` (`schema_version`) e inspecionado via `sqlite_master` (**zero uso de `PRAGMA `**), com cache por isolate do Worker (`schemaReady` / `schemaPromise`):
+
+- **Acesso & Multi-tenant:** `users`, `sessions`, `companies`, `company_users`, `invites`, `app_meta`.
+- **Operação comercial:** `clients`, `products`, `product_images`, `orders`, `order_items`, `stock_movements`.
+- **Gumô IA (Add-on Pro):** `ai_usage_logs` (controle de cota mensal por `user_email` e `month_key` no fuso `America/Sao_Paulo`).
+
+Todas as operações de catálogo, clientes, pedidos e snapshot da IA aplicam isolamento estrito por `company_id`.
+
+---
+
+## 5. Identidade Visual, Temas e Gumô IA
+
+- **Símbolo oficial 04A:** 4 paths exatos em `app/(app)/brand-logo.js`, `app/icon.svg`, `public/favicon.svg`, `public/brand/` e na tela de login (`app/login/login-client.js`), com acento padrão `#2563EB` (**Azul Flow**).
+- **Sistema de temas (`lib/themes.js`):** modos claro/escuro, 6 accents curados com contraste WCAG AA (>= 4.5:1) e 6 presets aplicados sem flash no layout.
+- **Gumô IA (`components/gumo-ia-drawer.js`, `lib/gumo-ia.js`, `lib/markdown.js`):**
+  - Marca oficial `GumoIaMark` (G modular + peça em L `#7C3AED` + estrela 4 pontas gradiente `#7C3AED` → `#06B6D4`).
+  - Renderizador Markdown declarativo em React (`parseMarkdownBlocks`), com bloqueio de links inseguros e zero `dangerouslySetInnerHTML`.
+  - Snapshot real em D1 isolado por `company_id`, retry automático em HTTP `503`/`429`, flag `GUMO_IA_ENABLED` e limite mensal configurável (`GUMO_IA_MONTHLY_LIMIT`, padrão 200).

@@ -223,10 +223,22 @@ export default function PixForm({
 
         {preview ? (
           <>
-            <div
-              className="gf-qr-box"
-              dangerouslySetInnerHTML={{ __html: preview.svg }}
-            />
+            <div className="gf-qr-box">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox={`0 0 ${preview.svgParts.viewSize} ${preview.svgParts.viewSize}`}
+                shapeRendering="crispEdges"
+                role="img"
+                aria-label={preview.svgParts.ariaLabel}
+              >
+                <rect
+                  width={preview.svgParts.viewSize}
+                  height={preview.svgParts.viewSize}
+                  fill={preview.svgParts.lightColor}
+                />
+                <path d={preview.svgParts.pathData} fill={preview.svgParts.darkColor} />
+              </svg>
+            </div>
             <div className="gf-pix-preview-meta">
               <strong>{normalizePixText(effectiveName, 25, "LOJA")}</strong>
               <span className="muted small">
