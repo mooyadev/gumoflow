@@ -4,6 +4,24 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.6.1] — Correções de segurança pré-piloto (P0)
+
+### Segurança
+- **F-P0-1 (`lib/db.js` → `lib/seed-admin.js`):** removida a senha padrão hardcoded do seed. Sem `SEED_PASSWORD` (mínimo 8 caracteres) a conta `admin@vendafacil.com` **não é criada**. Os dados demo (clientes, produtos, pedidos e fotos) não entram mais em produção, salvo opt-in explícito `SEED_DEMO_DATA=1`.
+- **F-P0-2 (`lib/auth-session-core.js`):** `getRequestOrigin()` não lê mais `Host`/`X-Forwarded-Host`/`X-Forwarded-Proto`. Links de convite e de redefinição de senha usam origem fixa `env.APP_ORIGIN` (apenas `https://` sem caminho) com fallback estrito para `https://flow.gumovibetech.com.br`. O Google OAuth passa a usar `getOAuthRequestOrigin()` (`new URL(request.url).origin`), idêntico ao `redirect_uri` de `/api/auth/google`.
+- **F-P0-3 (`lib/auth-email.js`):** convite para e-mail já cadastrado não reativa o usuário, não gera token de redefinição e não devolve `inviteUrl`. Admin de empresa recebe HTTP `409`; somente o dono da plataforma vincula a conta existente à empresa (sem token). `inviteUrl` só é devolvido quando um usuário novo acabou de ser criado.
+- Removido o botão "Enviar link de acesso" da lista de logins em `/usuarios` (dependia do fluxo bloqueado); a troca de senha de logins existentes segue por "Esqueci minha senha".
+
+### Adicionado
+- **F-P1-1:** `app/not-found.js` (404) e `app/error.js` (erro inesperado com "Tentar novamente" e código para o suporte) em pt-BR no padrão visual do login (`components/flow-status-screen.js`, marca 04A inalterada).
+- Tela `/sem-empresa`: `requireCompany()` redireciona para ela em vez de lançar erro e exibir "Application error".
+- Suíte `tests/pre-pilot-p0.test.mjs` cobrindo F-P0-1, F-P0-2 (host forjado) e F-P0-3 (convite para e-mail de outra empresa).
+
+### Alterado
+- Versão sincronizada para `1.6.1` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+
+---
+
 ## [1.6.0] — Autenticação Oficial E-mail/Senha (PBKDF2) + Resend Transacional
 
 ### Adicionado
