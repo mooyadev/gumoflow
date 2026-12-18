@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { buildOrderListSearch } from "@/lib/orders-list";
 import { changeStatus } from "./actions";
 
 const NEXT_ACTION_LABEL = {
@@ -66,12 +68,13 @@ function AdvanceSubmitButton({ nextKey, nextLabel }) {
   );
 }
 
-function AdvanceStatusForm({ orderId, nextKey, nextLabel }) {
+function AdvanceStatusForm({ orderId, nextKey, nextLabel, returnQuery = "" }) {
   return (
     <form action={changeStatus} className="gf-inline-form">
       <input type="hidden" name="orderId" value={orderId} />
       <input type="hidden" name="status" value={nextKey} />
       <input type="hidden" name="returnTo" value="/pedidos" />
+      <input type="hidden" name="returnQuery" value={returnQuery} />
       <AdvanceSubmitButton nextKey={nextKey} nextLabel={nextLabel} />
     </form>
   );
@@ -114,9 +117,30 @@ function PdfIcon() {
   );
 }
 
-export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
-  const [filter, setFilter] = useState(initialFilter);
-  const [query, setQuery] = useState("");
+const SEARCH_DEBOUNCE_MS = 350;
+
+export function OrdersClient({
+  orders,
+  statusList,
+  filter = "todos",
+  query = "",
+  page = 1,
+  pageCount = 1,
+  total = 0,
+  pageSize = 50,
+  counts = {},
+  kpis = { orcCents: 0, orcCount: 0, aprCents: 0, aprCount: 0, totCents: 0, totCount: 0 },
+}) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [draft, setDraft] = useState(query);
+  const lastPushed = useRef(query);
+
+  // Mantém o campo alinhado com a URL (voltar/avançar do navegador).
+  useEffect(() => {
+    setDraft(query);
+    lastPushed.current = query;
+  }, [query]);
 
   const statusMap = useMemo(() => {
     const m = {};
@@ -124,52 +148,35 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
     return m;
   }, [statusList]);
 
-  const counts = useMemo(() => {
-    const c = { todos: orders.length };
-    for (const st of statusList) c[st.key] = 0;
-    for (const o of orders) {
-      if (c[o.status] !== undefined) c[o.status] += 1;
-    }
-    return c;
-  }, [orders, statusList]);
+  const hrefFor = (next) =>
+    `/pedidos${buildOrderListSearch({ status: filter, q: query, page: 1, ...next })}`;
 
-  const kpis = useMemo(() => {
-    let orcCents = 0;
-    let orcCount = 0;
-    let aprCents = 0;
-    let aprCount = 0;
-    let totCents = 0;
-    let totCount = 0;
-
-    for (const o of orders) {
-      if (o.status === "orcamento") {
-        orcCents += o.totalCents;
-        orcCount += 1;
-      } else if (["aprovado", "separacao", "enviado", "entregue"].includes(o.status)) {
-        aprCents += o.totalCents;
-        aprCount += 1;
-      }
-      if (o.status !== "cancelado") {
-        totCents += o.totalCents;
-        totCount += 1;
-      }
-    }
-
-    return { orcCents, orcCount, aprCents, aprCount, totCents, totCount };
-  }, [orders]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return orders.filter((o) => {
-      const matchStatus = filter === "todos" || o.status === filter;
-      const matchQuery =
-        !q ||
-        o.clientName.toLowerCase().includes(q) ||
-        `#${o.numberFormatted}`.toLowerCase().includes(q) ||
-        o.numberFormatted.toLowerCase().includes(q);
-      return matchStatus && matchQuery;
+  function navigate(next, { replace = false } = {}) {
+    const href = hrefFor(next);
+    startTransition(() => {
+      if (replace) router.replace(href, { scroll: false });
+      else router.push(href, { scroll: false });
     });
-  }, [orders, filter, query]);
+  }
+
+  // Busca no servidor com debounce; cada busca volta para a página 1.
+  useEffect(() => {
+    const term = draft.trim();
+    if (term === lastPushed.current.trim()) return undefined;
+    const timer = setTimeout(() => {
+      lastPushed.current = term;
+      navigate({ q: term, page: 1 }, { replace: true });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft]);
+
+  const returnQuery = buildOrderListSearch({ status: filter, q: query, page });
+  const exportHref = `/pedidos/exportar${buildOrderListSearch({ status: filter, q: query, page: 1 })}`;
+  const filtered = orders;
+  const hasFilters = filter !== "todos" || Boolean(query);
+  const firstShown = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const lastShown = Math.min(total, page * pageSize);
 
   return (
     <>
@@ -242,9 +249,9 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
             role="tab"
             aria-selected={filter === "todos"}
             className={`gf-pill${filter === "todos" ? " is-active" : ""}`}
-            onClick={() => setFilter("todos")}
+            onClick={() => navigate({ status: "todos", page: 1 })}
           >
-            Todos <span className="gf-pill-count">{counts.todos}</span>
+            Todos <span className="gf-pill-count">{counts.todos ?? 0}</span>
           </button>
 
           {statusList.map((st) => {
@@ -258,7 +265,7 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
                 role="tab"
                 aria-selected={isActive}
                 className={`gf-pill${isActive ? " is-active" : ""}${isZero ? " is-zero" : ""}`}
-                onClick={() => setFilter(st.key)}
+                onClick={() => navigate({ status: st.key, page: 1 })}
               >
                 {st.label} <span className="gf-pill-count">{cnt}</span>
               </button>
@@ -286,32 +293,54 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
             className="gf-search-input"
             placeholder="Buscar cliente ou #0001"
             aria-label="Buscar pedidos"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            value={draft}
+            maxLength={80}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                lastPushed.current = draft.trim();
+                navigate({ q: draft.trim(), page: 1 }, { replace: true });
+              }
+            }}
           />
-          {query && (
+          {draft && (
             <button
               type="button"
               className="gf-search-clear"
               aria-label="Limpar busca"
-              onClick={() => setQuery("")}
+              onClick={() => setDraft("")}
             >
               ✕
             </button>
           )}
         </div>
+
+        <a
+          href={exportHref}
+          className="btn gf-export-btn"
+          download
+          title="Baixar em CSV os pedidos deste filtro e busca (todas as páginas)"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          Exportar CSV
+        </a>
       </div>
 
       {/* Lista / Tabela */}
       {filtered.length === 0 ? (
         <div className="card empty">
-          <h2>{orders.length === 0 ? "Nenhum pedido ainda" : "Nenhum pedido encontrado"}</h2>
+          <h2>{!hasFilters ? "Nenhum pedido ainda" : "Nenhum pedido encontrado"}</h2>
           <p className="muted">
-            {orders.length === 0
+            {!hasFilters
               ? "Crie o primeiro orçamento para começar."
               : "Tente outro filtro ou limpe a busca para ver todos os registros."}
           </p>
-          {orders.length === 0 ? (
+          {!hasFilters ? (
             <Link href="/pedidos/novo" className="btn btn-primary">
               + Novo orçamento
             </Link>
@@ -320,8 +349,9 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
               type="button"
               className="btn"
               onClick={() => {
-                setFilter("todos");
-                setQuery("");
+                setDraft("");
+                lastPushed.current = "";
+                navigate({ status: "todos", q: "", page: 1 });
               }}
             >
               Limpar filtros
@@ -387,6 +417,7 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
                                 orderId={row.id}
                                 nextKey={row.nextStatusKey}
                                 nextLabel={nextSt.label}
+                                returnQuery={returnQuery}
                               />
                             )}
                             <a
@@ -485,6 +516,7 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
                         orderId={row.id}
                         nextKey={row.nextStatusKey}
                         nextLabel={nextSt.label}
+                        returnQuery={returnQuery}
                       />
                     )}
                   </div>
@@ -493,6 +525,39 @@ export function OrdersClient({ orders, statusList, initialFilter = "todos" }) {
             })}
           </div>
         </>
+      )}
+
+      {total > 0 && (
+        <nav className="gf-pager" aria-label="Paginação de pedidos" aria-busy={isPending}>
+          <span className="muted small gf-pager-info">
+            {firstShown}–{lastShown} de {total} {total === 1 ? "pedido" : "pedidos"}
+          </span>
+          {pageCount > 1 && (
+            <div className="gf-pager-links">
+              {page > 1 ? (
+                <Link href={hrefFor({ page: page - 1 })} className="btn btn-sm" scroll={false}>
+                  ← Anterior
+                </Link>
+              ) : (
+                <span className="btn btn-sm is-disabled" aria-disabled="true">
+                  ← Anterior
+                </span>
+              )}
+              <span className="muted small">
+                Página {page} de {pageCount}
+              </span>
+              {page < pageCount ? (
+                <Link href={hrefFor({ page: page + 1 })} className="btn btn-sm" scroll={false}>
+                  Próxima →
+                </Link>
+              ) : (
+                <span className="btn btn-sm is-disabled" aria-disabled="true">
+                  Próxima →
+                </span>
+              )}
+            </div>
+          )}
+        </nav>
       )}
     </>
   );

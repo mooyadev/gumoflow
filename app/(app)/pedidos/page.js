@@ -4,8 +4,9 @@ import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { computeOnboardingSteps } from "@/lib/onboarding";
 import { getOnboardingCounts } from "@/lib/onboarding-data";
-import { all } from "@/lib/db";
+import { get, getDB } from "@/lib/db";
 import { formatDate, orderNumber } from "@/lib/format";
+import { loadOrdersPage, parseOrderListParams } from "@/lib/orders-list";
 import { nextStatus, STATUS } from "@/lib/status";
 import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
 import { OrdersClient } from "./orders-client";
@@ -29,29 +30,28 @@ export default async function OrdersPage({ searchParams }) {
     searchParams,
     headers(),
   ]);
-  const initialFilter = params?.status && STATUS[params.status] ? params.status : "todos";
+  const listParams = parseOrderListParams(params);
   const feedbackOrderId = Number(params?.pedido);
 
   const proto = requestHeaders.get("x-forwarded-proto") ?? "https";
   const host = requestHeaders.get("host") ?? "";
   const origin = host ? `${proto}://${host}` : "";
 
-  const rawRows = await all(
-    `SELECT o.id, o.number, o.status, o.total_cents, o.created_at, o.share_token,
-            c.name AS client_name, c.phone AS client_phone,
-            (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS items_count
-       FROM orders o
-       JOIN clients c ON c.id = o.client_id
-      WHERE o.company_id = ?
-      ORDER BY o.created_at DESC, o.id DESC`,
-    [company.id],
-  );
-
-  const counts = await getOnboardingCounts(company.id);
+  const db = await getDB();
+  const [pageData, counts, feedbackRow] = await Promise.all([
+    loadOrdersPage(db, { companyId: company.id, ...listParams }),
+    getOnboardingCounts(company.id),
+    Number.isInteger(feedbackOrderId) && feedbackOrderId > 0
+      ? get("SELECT id, number, status FROM orders WHERE id = ? AND company_id = ?", [
+          feedbackOrderId,
+          company.id,
+        ])
+      : null,
+  ]);
   const onboardingSteps = computeOnboardingSteps({ companyName: company.name, ...counts });
 
   const nowMs = Date.now();
-  const orders = rawRows.map((row) => {
+  const orders = pageData.rows.map((row) => {
     const numberFormatted = orderNumber(row.number);
     const totalCents = Number(row.total_cents || 0);
     const clientName = row.client_name || "Sem nome";
@@ -78,8 +78,12 @@ export default async function OrdersPage({ searchParams }) {
     };
   });
 
-  const feedbackOrder = Number.isInteger(feedbackOrderId)
-    ? orders.find((o) => o.id === feedbackOrderId)
+  const feedbackOrder = feedbackRow
+    ? {
+        id: Number(feedbackRow.id),
+        numberFormatted: orderNumber(feedbackRow.number),
+        status: feedbackRow.status,
+      }
     : null;
 
   const statusList = Object.entries(STATUS).map(([key, value]) => ({
@@ -122,6 +126,14 @@ export default async function OrdersPage({ searchParams }) {
         </p>
       )}
 
+      {params?.erro === "conflito" && (
+        <p className="alert">
+          {feedbackOrder ? `O pedido #${feedbackOrder.numberFormatted}` : "Este pedido"} mudou de
+          situação ao mesmo tempo (ou a mudança não é permitida nesta etapa). Nada foi alterado no
+          estoque.
+        </p>
+      )}
+
       {params?.ok === "status" && feedbackOrder && (
         <p className="ok">
           Pedido #{feedbackOrder.numberFormatted} atualizado para{" "}
@@ -132,7 +144,14 @@ export default async function OrdersPage({ searchParams }) {
       <OrdersClient
         orders={orders}
         statusList={statusList}
-        initialFilter={initialFilter}
+        filter={listParams.status}
+        query={listParams.q}
+        page={pageData.page}
+        pageCount={pageData.pageCount}
+        total={pageData.total}
+        pageSize={pageData.pageSize}
+        counts={pageData.counts}
+        kpis={pageData.kpis}
       />
     </>
   );
