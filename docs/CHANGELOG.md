@@ -4,6 +4,27 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.6.5] — Endurecimento P1/P2 (D1, autenticação, CSV e link público)
+
+### Corrigido
+- **`orders.share_token` em banco zerado:** a coluna e o índice `idx_orders_share` eram criados antes do rebuild de `orders` (`rebuildForCompanySequences`), que recriava a tabela sem eles. Agora são aplicados pela migração `v4` (`migrateV4` em `lib/db.js`), depois do rebuild, tanto em bancos novos quanto em bancos `v3` já existentes. `SCHEMA_VERSION` passa a `4`; bancos `v3` rodam só o passo incremental (sem `PRAGMA`).
+- **Número de pedido em criações simultâneas:** `MAX(number)+1` podia gerar o mesmo número em duas requisições e estourar o `UNIQUE (company_id, number)`. Criar e duplicar pedido agora usam `insertOrderWithNumber` (`lib/order-number.js`): o pedido e os itens vão num `db.batch` (transação do D1) e, em conflito de número, o lote é desfeito e repetido com o próximo número (até 5 tentativas, com mensagem em pt-BR no limite).
+
+### Segurança
+- **Convite legado desativado:** `/convite/[token]` vira uma tela informativa ("Este link de convite não vale mais"), sem ler o token; as ações `createInvite`, `cancelInvite` e `acceptInvite` da tabela `invites` foram removidas. `/usuarios` passa a usar só o convite unificado por e-mail (Resend). Convites legados pendentes são marcados como usados na migração `v4`.
+- **Rate limit do login por `e-mail + IP`:** 5 erros por par e-mail+IP, 30 por e-mail (qualquer IP) e 20 por IP, em janela de 15 minutos. Um atacante não bloqueia mais a conta de outra pessoa errando a senha de outro IP.
+- **`sessions.token` com hash SHA-256:** o D1 guarda só `sha256(token)`; o token fica apenas no cookie `HttpOnly`. Na migração `v4` as sessões antigas (token em texto puro) são encerradas uma única vez: **todos precisam entrar de novo uma vez após o deploy**, sem erro (o cookie antigo só leva ao `/login`).
+- **`/recuperar` (código de recuperação):** passa a ter rate limit (5 por e-mail+IP, 10 por e-mail, 20 por IP) e só aceita contas com `active = 1`. A troca de senha encerra as sessões abertas.
+- **CSV/formula injection:** relatórios (`lib/report-csv.js`) e backup (`lib/backup.js`) usam `lib/csv-safe.js`, que prefixa com `'` as células de texto que começam com `=`, `+`, `-`, `@`, tab ou CR.
+- **Link público `/p/[token]`:** `robots: { index: false, follow: false }`, `referrer: no-referrer` e, no `next.config.js`, cabeçalhos `Referrer-Policy: no-referrer` e `X-Robots-Tag: noindex, nofollow` (também em `/p/[token]/pdf`).
+
+### Alterado
+- `package.json`: `name` passa de `venda-facil` para `gumoflow`.
+- Testes novos em `tests/hardening-p1-p2.test.mjs` com SQLite real (`node:sqlite`) num adaptador no formato do D1.
+- Versão sincronizada para `1.6.5` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+
+---
+
 ## [1.6.4] — Auditoria visual mobile completa + cabeçalho de subpáginas
 
 ### Corrigido

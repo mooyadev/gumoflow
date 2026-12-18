@@ -2,8 +2,22 @@ const { initOpenNextCloudflareForDev } = require("@opennextjs/cloudflare");
 
 initOpenNextCloudflareForDev({ configPath: "./freebuff.wrangler.jsonc" });
 
+// Página e PDF públicos do pedido (/p/[token]): a URL carrega o token de acesso.
+// `no-referrer` impede que ele vaze para sites abertos a partir da página e
+// `X-Robots-Tag` mantém página e PDF fora de buscadores.
+const PUBLIC_ORDER_HEADERS = [
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async headers() {
+    return [
+      { source: "/p/:token", headers: PUBLIC_ORDER_HEADERS },
+      { source: "/p/:token/:path*", headers: PUBLIC_ORDER_HEADERS },
+    ];
+  },
   allowedDevOrigins: [process.env.PREVIEW_HOST].filter(Boolean),
   experimental: {
     serverActions: {

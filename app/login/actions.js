@@ -1,12 +1,14 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionSecret, SESSION_COOKIE } from "@/lib/auth";
 import { handleEmailLogin } from "@/lib/auth-email";
 import {
   extractSessionToken,
+  getClientIp,
   getSessionCookieOptions,
+  hashSessionToken,
 } from "@/lib/auth-session-core";
 import { getDB, run } from "@/lib/db";
 
@@ -20,6 +22,7 @@ export async function login(formData) {
     db,
     email,
     password,
+    clientIp: getClientIp({ headers: await headers() }),
     sessionSecret,
   });
 
@@ -47,7 +50,7 @@ export async function logout() {
     const sessionSecret = await getSessionSecret();
     const rawToken = await extractSessionToken(cookieValue, sessionSecret);
     if (rawToken) {
-      await run("DELETE FROM sessions WHERE token = ?", [rawToken]);
+      await run("DELETE FROM sessions WHERE token = ?", [await hashSessionToken(rawToken)]);
     }
     store.delete(SESSION_COOKIE);
   }

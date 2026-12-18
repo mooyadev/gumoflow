@@ -37,12 +37,13 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 - `/relatorios` — Métricas de faturamento, ticket médio, taxa de conversão e exportação CSV (`/relatorios/export`).
 - `/importar` — Importação em lote via CSV com download de modelo (`/importar/modelo`).
 - `/conta` — Dados e logo da empresa (`/empresa/logo`), configuração Pix DICT com teste ao vivo (`pix-form.js`), personalização de tema WCAG AA (`theme-form.js`), chave de recuperação (`recovery-form.js`) e backup JSON (`/conta/backup`).
-- `/usuarios` — Convites multi-usuário por empresa e papéis (`lib/roles.js`).
+- `/usuarios` — Logins da empresa, papéis (`lib/roles.js`) e convite unificado por e-mail via Resend (`email-invite-controls.js` → `POST /api/auth/invite`). O convite legado por link (tabela `invites`) foi desativado na v1.6.5.
 - **Shell mobile (≤ 960px):** topbar com `☰` + marca à esquerda e Gumô IA (ícone) + menu do avatar (`app/(app)/user-menu.js`: conta e sair) à direita; menu lateral em drawer (`mobile-drawer.js`) e barra inferior fixa. Abaixo de 768px o cabeçalho das listas marcadas com `.gf-page-head-compact` fica em 1 linha (as subpáginas, como `/pedidos/[id]`, empilham voltar → título + selo → metadados → ações em grade) e os filtros viram pills roláveis; abaixo de 640px os KPIs viram faixa horizontal com snap (regras ao fim de `app/(app)/app-upgrade.css`).
 
 ### Rotas Públicas
-- `/login`, `/esqueci-senha`, `/redefinir-senha`, `/recuperar`, `/convite/[token]` — Autenticação no padrão **50/50 Split Login** a partir de 768px (canvas cinético 04A à esquerda, card limpo à direita; abaixo disso, cabeçalho de marca compacto de 184px acima do formulário) com Google OAuth 2.0 (`/api/auth/google`, `/api/auth/google/callback`) e E-mail/Senha PBKDF2 (`lib/password.js`, `lib/auth-email.js`, `POST /api/auth/login`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/invite`), disparo transacional via Resend (`lib/email-resend.js`) e sessões `HttpOnly` com suporte a assinatura HMAC-SHA256 (`lib/auth-session-core.js`). Sem cadastro público aberto — acesso exclusivo por convite/tenant. Links de convite e de redefinição usam origem fixa (`env.APP_ORIGIN` → `https://flow.gumovibetech.com.br`), nunca cabeçalhos do cliente; convite para e-mail já cadastrado não gera token.
-- `/p/[token]` e `/p/[token]/pdf` — Página pública compartilhável do orçamento/pedido com aprovação online do cliente, download de PDF e pagamento via Pix BR Code (QR vetorial JSX seguro + Copia e Cola).
+- `/login`, `/esqueci-senha`, `/redefinir-senha`, `/recuperar` — Autenticação no padrão **50/50 Split Login** a partir de 768px (canvas cinético 04A à esquerda, card limpo à direita; abaixo disso, cabeçalho de marca compacto de 184px acima do formulário) com Google OAuth 2.0 (`/api/auth/google`, `/api/auth/google/callback`) e E-mail/Senha PBKDF2 (`lib/password.js`, `lib/auth-email.js`, `POST /api/auth/login`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/invite`), disparo transacional via Resend (`lib/email-resend.js`) e sessões `HttpOnly` com suporte a assinatura HMAC-SHA256 (`lib/auth-session-core.js`). Sem cadastro público aberto — acesso exclusivo por convite/tenant. Links de convite e de redefinição usam origem fixa (`env.APP_ORIGIN` → `https://flow.gumovibetech.com.br`), nunca cabeçalhos do cliente; convite para e-mail já cadastrado não gera token. O cookie leva o token da sessão; o D1 guarda só o hash SHA-256 (`hashSessionToken`). Rate limit do login por e-mail+IP (5), por e-mail (30) e por IP (20) em 15 minutos; `/recuperar` (código de recuperação, `handleRecoveryCodeReset`) tem rate limit próprio e exige `active = 1`.
+- `/convite/[token]` — Link legado desativado (v1.6.5): tela informativa, sem ler o token, com caminho para `/login` e `/esqueci-senha`.
+- `/p/[token]` e `/p/[token]/pdf` — Página pública compartilhável do orçamento/pedido com aprovação online do cliente, download de PDF e pagamento via Pix BR Code (QR vetorial JSX seguro + Copia e Cola). Fora de indexação (`robots` noindex/nofollow, `X-Robots-Tag`) e com `Referrer-Policy: no-referrer` (`next.config.js`).
 - `/sem-empresa`, `app/not-found.js` e `app/error.js` — Telas de status em pt-BR (`components/flow-status-screen.js`) para login sem empresa ativa (`requireCompany()`), 404 e erro inesperado.
 - `GET /api/health` — Endpoint público de saúde e versão (`lib/health.js`, `app/api/health/route.js`), retornando HTTP `200` JSON sem dados sensíveis.
 
@@ -53,13 +54,17 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 
 ## 4. Modelo de Dados (Cloudflare D1 — `lib/db.js`)
 
-O schema é versionado em `app_meta` (`schema_version = 3`) e inspecionado via `sqlite_master` (**zero uso de `PRAGMA `**), com cache por isolate do Worker (`schemaReady` / `schemaPromise`):
+O schema é versionado em `app_meta` (`schema_version = 4`) e inspecionado via `sqlite_master` (**zero uso de `PRAGMA `**), com cache por isolate do Worker (`schemaReady` / `schemaPromise`):
 
-- **Acesso & Multi-tenant:** `users` (com `password_hash`, `auth_provider`, `password_updated_at`, `active`), `sessions`, `password_reset_tokens` (apenas `token_hash` SHA-256, validade 1h/48h e uso único `used_at`), `auth_rate_limits` (5 tentativas / 15 min), `companies`, `company_users`, `invites`, `app_meta`.
+- **Acesso & Multi-tenant:** `users` (com `password_hash`, `auth_provider`, `password_updated_at`, `active`), `password_reset_tokens` (apenas `token_hash` SHA-256, validade 1h/48h e uso único `used_at`), `sessions` (`token` = hash SHA-256 do token do cookie), `auth_rate_limits` (chaves por e-mail+IP, e-mail e IP, janela de 15 min), `companies`, `company_users`, `invites`, `app_meta`.
 - **Operação comercial:** `clients`, `products`, `product_images`, `orders`, `order_items`, `stock_movements`.
 - **Gumô IA (Add-on Pro):** `ai_usage_logs` (controle de cota mensal por `user_email` e `month_key` no fuso `America/Sao_Paulo`).
 
 Todas as operações de catálogo, clientes, pedidos e snapshot da IA aplicam isolamento estrito por `company_id`.
+
+- **Ordem das migrações:** colunas novas de `orders`/`products` entram depois de `rebuildForCompanySequences`, que recria essas tabelas. `orders.share_token` e `idx_orders_share` são aplicados por `migrateV4`; bancos na `v3` rodam só esse passo.
+- **Numeração de pedidos:** `lib/order-number.js` (`insertOrderWithNumber`) lê `MAX(number)+1` por empresa e grava pedido + itens num `db.batch` (transação do D1); em conflito `UNIQUE (company_id, number)` repete com o próximo número (até 5 vezes).
+- **Exportações CSV:** `lib/csv-safe.js` é o único montador de células CSV (relatórios e backup) e neutraliza fórmulas (`=`, `+`, `-`, `@`, tab, CR) com `'`.
 
 ---
 

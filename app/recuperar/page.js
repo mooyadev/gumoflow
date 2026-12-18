@@ -8,6 +8,7 @@ export const metadata = { title: "Recuperar senha — Gumô Flow" };
 const ERRORS = {
   1: "E-mail ou código de recuperação incorretos.",
   curta: "A nova senha precisa ter pelo menos 8 caracteres.",
+  rate_limit: "Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.",
 };
 
 export default async function RecoverPage({ searchParams }) {
