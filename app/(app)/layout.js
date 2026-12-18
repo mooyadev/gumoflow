@@ -2,10 +2,13 @@ import Link from "next/link";
 import { companyLabel } from "@/lib/account-sections";
 import { requireUser } from "@/lib/auth";
 import { getActiveCompany, listCompanies } from "@/lib/company";
+import { computeOnboardingSteps } from "@/lib/onboarding";
+import { getOnboardingCounts } from "@/lib/onboarding-data";
 import { get } from "@/lib/db";
 import { getCompanyRole } from "@/lib/roles";
 import { resolveCompanyTheme } from "@/lib/themes";
 import { BrandLogo } from "./brand-logo";
+import { FlowOnboarding } from "./flow-onboarding";
 import { setActiveCompany } from "./conta/actions";
 import {
   MobileDrawerBackdrop,
@@ -42,9 +45,10 @@ export default async function AppLayout({ children }) {
   let canReport = false;
   let pendingQuotes = 0;
   let lowStock = 0;
+  let onboardingSteps = computeOnboardingSteps();
 
   if (company?.id) {
-    const [role, qRow, sRow] = await Promise.all([
+    const [role, qRow, sRow, counts] = await Promise.all([
       getCompanyRole(user, company.id),
       get(
         "SELECT COUNT(*) AS total FROM orders WHERE company_id = ? AND status = 'orcamento'",
@@ -54,7 +58,9 @@ export default async function AppLayout({ children }) {
         "SELECT COUNT(*) AS total FROM products WHERE company_id = ? AND active = 1 AND stock <= min_stock",
         [company.id],
       ),
+      getOnboardingCounts(company.id),
     ]);
+    onboardingSteps = computeOnboardingSteps({ companyName: company.name, ...counts });
     canReport = role === "dono";
     pendingQuotes = Number(qRow?.total ?? 0);
     lowStock = Number(sRow?.total ?? 0);
@@ -130,7 +136,7 @@ export default async function AppLayout({ children }) {
             </details>
           )}
 
-          <Link href="/pedidos/novo" className="gf-side-cta">
+          <Link href="/pedidos/novo" className="gf-side-cta" data-tour="novo-pedido">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
@@ -216,6 +222,10 @@ export default async function AppLayout({ children }) {
       </div>
 
       <NavLinks className="tabbar" isOwner={user.isOwner} canReport={canReport} />
+
+      {company?.id && (
+        <FlowOnboarding userId={user.id} companyId={company.id} steps={onboardingSteps} />
+      )}
     </div>
   );
 }

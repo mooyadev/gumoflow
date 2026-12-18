@@ -343,6 +343,7 @@ export function GumoIADrawer({ companyName = "Minha empresa" }) {
       <button
         type="button"
         className="gf-ia-trigger"
+        data-tour="gumo-ia"
         onClick={() => setOpen(true)}
         aria-label="Abrir co-piloto Gumô IA"
         aria-expanded={open}

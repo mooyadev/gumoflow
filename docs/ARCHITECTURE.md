@@ -72,6 +72,7 @@ Todas as operações de catálogo, clientes, pedidos e snapshot da IA aplicam is
 
 - **Símbolo oficial 04A:** 4 paths exatos em `app/(app)/brand-logo.js`, `app/icon.svg`, `public/favicon.svg`, `public/brand/` e na tela de login (`app/login/login-client.js`), com acento padrão `#2563EB` (**Azul Flow**).
 - **Sistema de temas (`lib/themes.js`):** modos claro/escuro, 6 accents curados com contraste WCAG AA (>= 4.5:1) e 6 presets aplicados sem flash no layout.
+- **Onboarding híbrido (`app/(app)/flow-onboarding.js`, `app/(app)/first-steps.js`, `lib/onboarding.js`, `lib/onboarding-data.js`):** boas-vindas de 1 tela no 1º acesso (portal em `#gf-app-root`), Spotlight opcional de 4 passos sobre alvos `data-tour` (popover com collision clamping ≥ 1024px; bottom-sheet acima da barra inferior abaixo disso) e checklist "Primeiros passos" no topo de `/pedidos`, concluído pelos dados reais do D1. Estado salvo só no `localStorage`, por usuário + empresa; "Rever guia inicial" no menu do perfil reabre tudo.
 - **Gumô IA (`components/gumo-ia-drawer.js`, `lib/gumo-ia.js`, `lib/markdown.js`):**
   - Painel renderizado via portal em `#gf-app-root` (fora da topbar com `backdrop-filter`): drawer lateral de 470px no desktop e tela cheia (`100dvh`, cabeçalho fixo, conversa rolável, envio preso no rodapé) abaixo de 768px. O cabeçalho mostra o status `Conectada` e o contexto `Copiloto de Vendas e Estoque · <empresa>`, sem o nome técnico do modelo.
   - Marca oficial `GumoIaMark` (G modular + peça em L `#7C3AED` + estrela 4 pontas gradiente `#7C3AED` → `#06B6D4`).

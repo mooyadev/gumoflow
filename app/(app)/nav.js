@@ -30,6 +30,7 @@ const links = [
   {
     href: "/catalogo",
     label: "Catálogo",
+    tour: "catalogo",
     icon: (
       <svg {...iconProps}>
         <path d="M3.5 8.5 12 4.2l8.5 4.3v7L12 19.8 3.5 15.5z" />
@@ -40,6 +41,7 @@ const links = [
   {
     href: "/clientes",
     label: "Clientes",
+    tour: "clientes",
     icon: (
       <svg {...iconProps}>
         <circle cx="9" cy="8" r="3.2" />
@@ -92,6 +94,7 @@ export function NavLinks({ className, isOwner = false, canReport = false }) {
           key={link.href}
           href={link.href}
           className={isActive(pathname, link.href) ? "active" : ""}
+          data-tour={link.tour}
         >
           {link.icon}
           <span>{link.label}</span>

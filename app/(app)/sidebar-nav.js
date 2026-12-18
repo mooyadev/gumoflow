@@ -81,6 +81,7 @@ export function SidebarNav({
         <Link
           href="/catalogo"
           className={itemClass("/catalogo")}
+          data-tour="catalogo"
           aria-current={isCurrent("/catalogo")}
           onClick={(event) => handleNavClick("/catalogo", event)}
         >
@@ -100,6 +101,7 @@ export function SidebarNav({
         <Link
           href="/clientes"
           className={itemClass("/clientes")}
+          data-tour="clientes"
           aria-current={isCurrent("/clientes")}
           onClick={(event) => handleNavClick("/clientes", event)}
         >
