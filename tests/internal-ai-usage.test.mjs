@@ -161,6 +161,7 @@ test("2. GET /api/internal/ai-usage agrega ai_usage_logs por empresa e mês sem 
     month_key: "2026-12",
     messages_used: 5,
     messages_limit: 200,
+    limit_scope: "user",
   });
   assert.deepEqual(res.body.companies[1], {
     company_id: 20,
@@ -168,6 +169,7 @@ test("2. GET /api/internal/ai-usage agrega ai_usage_logs por empresa e mês sem 
     month_key: "2026-12",
     messages_used: 2,
     messages_limit: 200,
+    limit_scope: "user",
   });
 
   // Garante que nenhuma chave de conversa ou email vaza no payload
