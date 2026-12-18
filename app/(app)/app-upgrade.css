@@ -4705,6 +4705,15 @@ body:has(.gf-app-v2[data-theme="dark"]) {
   gap: 8px;
 }
 
+.gf-app-v2 .gf-share-expired {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
 .gf-app-v2 .gf-share-manage form {
   margin: 0;
 }

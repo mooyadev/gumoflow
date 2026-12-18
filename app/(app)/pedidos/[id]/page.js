@@ -7,6 +7,7 @@ import { all, get } from "@/lib/db";
 import { brl, formatDate, formatDateTime, orderNumber } from "@/lib/format";
 import { photoUrl } from "@/lib/photo";
 import { nextStatus, STATUS } from "@/lib/status";
+import { SHARE_LINK_ACTIVE_SQL, SHARE_LINK_TTL_DAYS } from "@/lib/share-link";
 import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
 import ConfirmButton from "../../usuarios/confirm-button";
 import CopyLink from "../../usuarios/copy-link";
@@ -31,7 +32,8 @@ export default async function OrderPage({ params, searchParams }) {
 
   const order = await get(
     `SELECT o.*, c.name AS client_name, c.phone AS client_phone,
-            c.document AS client_document, c.address AS client_address
+            c.document AS client_document, c.address AS client_address,
+            (o.share_token IS NOT NULL AND ${SHARE_LINK_ACTIVE_SQL}) AS share_active
        FROM orders o
        JOIN clients c ON c.id = o.client_id
       WHERE o.id = ? AND o.company_id = ?`,
@@ -65,7 +67,10 @@ export default async function OrderPage({ params, searchParams }) {
   const canEdit = ["orcamento", "aprovado"].includes(order.status);
 
   // Link público interativo para o cliente ver o pedido, baixar PDF, aprovar e pagar via Pix.
-  const sharePath = order.share_token ? `/p/${order.share_token}` : null;
+  // Link revogado (token apagado) ou expirado não é mostrado nem vai no WhatsApp.
+  const shareActive = Boolean(order.share_token) && Number(order.share_active) === 1;
+  const shareExpired = Boolean(order.share_token) && !shareActive;
+  const sharePath = shareActive ? `/p/${order.share_token}` : null;
   const requestHeaders = await headers();
   const proto = requestHeaders.get("x-forwarded-proto") ?? "https";
   const host = requestHeaders.get("host") ?? "";
@@ -77,7 +82,7 @@ export default async function OrderPage({ params, searchParams }) {
     numberFormatted: orderNumber(order.number),
     status: order.status,
     totalCents: order.total_cents,
-    shareToken: order.share_token || "",
+    shareToken: shareActive ? order.share_token : "",
     origin,
   });
 
@@ -173,7 +178,7 @@ export default async function OrderPage({ params, searchParams }) {
 
       {ok === "link-novo" && (
         <p className="ok">
-          Novo link gerado. O endereço anterior não funciona mais — envie este ao cliente.
+          Novo link gerado, válido por {SHARE_LINK_TTL_DAYS} dias. O endereço anterior não funciona mais — envie este ao cliente.
         </p>
       )}
 
@@ -185,7 +190,7 @@ export default async function OrderPage({ params, searchParams }) {
 
       {ok === "link" && (
         <p className="ok">
-          Link criado. O cliente acessa o pedido, baixa o PDF, aprova e paga via Pix sem login.
+          Link criado, válido por {SHARE_LINK_TTL_DAYS} dias. O cliente acessa o pedido, baixa o PDF, aprova e paga via Pix sem login.
         </p>
       )}
 
@@ -322,7 +327,7 @@ export default async function OrderPage({ params, searchParams }) {
               </a>
               <p className="muted small">
                 Quem tem o link vê os itens, baixa o PDF, aprova o orçamento e paga via Pix sem
-                login.
+                login. Válido até {formatDate(order.share_expires_at)}; depois disso, gere um novo.
               </p>
               <div className="gf-share-manage">
                 <ConfirmButton
@@ -347,11 +352,19 @@ export default async function OrderPage({ params, searchParams }) {
             <div className="stack">
               <form action={createShareLink} className="stack" style={{ marginTop: 0 }}>
                 <input type="hidden" name="id" value={order.id} />
-                <p className="muted small">
-                  Cria um link público para mandar no WhatsApp (com resumo, PDF, aprovação e Pix).
-                </p>
+                {shareExpired ? (
+                  <p className="muted small gf-share-expired" role="status">
+                    O link público deste pedido expirou em {formatDate(order.share_expires_at)}. Gere
+                    um novo para reenviar ao cliente.
+                  </p>
+                ) : (
+                  <p className="muted small">
+                    Cria um link público para mandar no WhatsApp (com resumo, PDF, aprovação e Pix),
+                    válido por {SHARE_LINK_TTL_DAYS} dias.
+                  </p>
+                )}
                 <button type="submit" className="btn btn-primary btn-block">
-                  Criar link para WhatsApp
+                  {shareExpired ? "Gerar novo link" : "Criar link para WhatsApp"}
                 </button>
               </form>
               <a
