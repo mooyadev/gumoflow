@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { logout } from "@/app/login/actions";
+import { companyLabel } from "@/lib/account-sections";
 import { requireUser } from "@/lib/auth";
 import { getActiveCompany, listCompanies } from "@/lib/company";
 import { get } from "@/lib/db";
@@ -88,12 +88,12 @@ export default async function AppLayout({ children }) {
                   <img src={logoUrl} alt="" className="company-logo" width={30} height={30} />
                 ) : (
                   <span className="company-initial" aria-hidden="true">
-                    {(company.name || "?").trim().charAt(0).toUpperCase()}
+                    {companyLabel(company.name).charAt(0).toUpperCase()}
                   </span>
                 )}
                 <span className="company-meta">
                   <small>{companies.length > 1 ? "Empresa · trocar" : "Empresa ativa"}</small>
-                  <strong>{company.name || "Sem nome"}</strong>
+                  <strong>{companyLabel(company.name)}</strong>
                 </span>
                 <svg
                   className="gf-side-chev"
@@ -118,12 +118,12 @@ export default async function AppLayout({ children }) {
                       type="submit"
                       className={item.id === company.id ? "company-pick in-use" : "company-pick"}
                     >
-                      <span>{item.name || "Sem nome"}</span>
+                      <span>{companyLabel(item.name)}</span>
                       {item.id === company.id && <span aria-hidden="true">✓</span>}
                     </button>
                   </form>
                 ))}
-                <Link href="/conta#empresas" className="company-manage">
+                <Link href="/conta?secao=empresa#empresas" className="company-manage">
                   Gerenciar empresas
                 </Link>
               </div>
@@ -160,7 +160,7 @@ export default async function AppLayout({ children }) {
               </div>
             </Link>
           ) : needsCompanySetup ? (
-            <Link href="/conta" className="gf-side-callout">
+            <Link href="/conta?secao=empresa" className="gf-side-callout">
               <span className="gf-callout-dot" aria-hidden="true" />
               <div>
                 <strong>Personalize sua empresa</strong>
@@ -170,41 +170,13 @@ export default async function AppLayout({ children }) {
           ) : null}
 
           <div className="gf-user-row">
-            <Link href="/conta" className="user-card gf-user-compact" title="Conta e senha">
-              <span className="avatar" aria-hidden="true">
-                {initials(user.name)}
-              </span>
-              <span className="user-meta">
-                <strong>{user.name}</strong>
-                <small>Conta e senha</small>
-              </span>
-            </Link>
-
-            <form action={logout}>
-              <button
-                type="submit"
-                className="gf-logout-icon"
-                title="Sair da conta"
-                aria-label="Sair da conta"
-              >
-                <svg
-                  width="17"
-                  height="17"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-                <span className="gf-logout-label">Sair</span>
-              </button>
-            </form>
+            <UserMenu
+              variant="sidebar"
+              initials={initials(user.name)}
+              name={user.name}
+              email={user.email}
+              showUsers={Boolean(user.isOwner)}
+            />
           </div>
         </div>
       </aside>
@@ -229,7 +201,12 @@ export default async function AppLayout({ children }) {
             <div className="topbar-user">
               <GumoIADrawer companyName={company?.name || "Minha empresa"} />
               <div className="gf-topbar-mobile-user">
-                <UserMenu initials={initials(user.name)} name={user.name} />
+                <UserMenu
+                  initials={initials(user.name)}
+                  name={user.name}
+                  email={user.email}
+                  showUsers={Boolean(user.isOwner)}
+                />
               </div>
             </div>
           </div>

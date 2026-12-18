@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ACCOUNT_COMPANY_HREF } from "@/lib/account-sections";
 
 function isActive(pathname, href) {
   if (!pathname) return false;
@@ -16,6 +17,10 @@ export function SidebarNav({
   lowStock = 0,
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  // "Configurações" = empresa. A seção pessoal (/conta?secao=perfil) pertence
+  // ao menu de conta do rodapé, então não acende este item.
+  const onProfileSection = pathname === "/conta" && searchParams?.get("secao") === "perfil";
   const [pendingPath, setPendingPath] = useState(null);
 
   useEffect(() => {
@@ -142,9 +147,9 @@ export function SidebarNav({
         )}
 
         <Link
-          href="/conta"
-          className={itemClass("/conta")}
-          aria-current={isCurrent("/conta")}
+          href={ACCOUNT_COMPANY_HREF}
+          className={onProfileSection && !pendingPath ? "gf-nav-item" : itemClass("/conta")}
+          aria-current={onProfileSection && !pendingPath ? undefined : isCurrent("/conta")}
           onClick={(event) => handleNavClick("/conta", event)}
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

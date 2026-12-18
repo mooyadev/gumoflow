@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { companyLabel, resolveAccountSection } from "@/lib/account-sections";
 import { requireUser } from "@/lib/auth";
 import { getActiveCompany, listArchivedCompanies, listCompanies } from "@/lib/company";
 import { get } from "@/lib/db";
@@ -55,22 +57,60 @@ export default async function AccountPage({ searchParams }) {
   const params = await searchParams;
   const error = ERRORS[params?.erro];
   const ok = OKS[params?.ok];
+  const section = resolveAccountSection(params?.secao, canManage);
+  const activeName = companyLabel(active?.name);
+  const roleLabel = active ? (canManage ? "Dono" : "Vendedor") : "";
 
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Conta</h1>
+          <h1>{section === "empresa" ? "Configurações da empresa" : "Meu perfil e senha"}</h1>
           <p className="muted">
-            {user.name} · {user.email}
-            {active && ` · ${canManage ? "dono" : "vendedor"} em ${active.name || "sem nome"}`}
+            {section === "empresa"
+              ? `${activeName} · vale para toda a equipe desta empresa`
+              : `${user.name} · ${user.email} · só para o seu login`}
           </p>
         </div>
       </div>
 
+      <nav className="gf-account-tabs" aria-label="Seções da conta">
+        <Link
+          href="/conta?secao=empresa"
+          className={`gf-account-tab${section === "empresa" ? " is-active" : ""}`}
+          aria-current={section === "empresa" ? "page" : undefined}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 21h18" />
+            <path d="M5 21V7l8-4v18" />
+            <path d="M19 21V11l-6-4" />
+          </svg>
+          <span>
+            <strong>Empresa</strong>
+            <small>{activeName}</small>
+          </span>
+        </Link>
+        <Link
+          href="/conta?secao=perfil"
+          className={`gf-account-tab${section === "perfil" ? " is-active" : ""}`}
+          aria-current={section === "perfil" ? "page" : undefined}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+          </svg>
+          <span>
+            <strong>Meu perfil e senha</strong>
+            <small>{user.name}</small>
+          </span>
+        </Link>
+      </nav>
+
       {ok && <p className="ok">{ok}</p>}
       {error && <p className="alert">{error}</p>}
 
+      {section === "empresa" && (
+      <>
       {!canManage && (
         <p className="muted small">
           Você entra nesta empresa como vendedor. Monta orçamento, muda etapa e cadastra cliente.
@@ -102,11 +142,11 @@ export default async function AccountPage({ searchParams }) {
                       />
                     ) : (
                       <span className="company-initial" aria-hidden="true">
-                        {(company.name || "?").trim().charAt(0).toUpperCase()}
+                        {companyLabel(company.name).charAt(0).toUpperCase()}
                       </span>
                     )}
 
-                    <span className="company-row-name">{company.name || "Sem nome"}</span>
+                    <span className="company-row-name">{companyLabel(company.name)}</span>
 
                     {inUse ? (
                       <span className="badge badge-plain">Em uso</span>
@@ -161,7 +201,7 @@ export default async function AccountPage({ searchParams }) {
           <ul className="company-list">
             {archived.map((company) => (
               <li key={company.id} className="company-row">
-                <span className="company-row-name">{company.name || "Sem nome"}</span>
+                <span className="company-row-name">{companyLabel(company.name)}</span>
                 <form action={restoreCompany}>
                   <input type="hidden" name="id" value={company.id} />
                   <button type="submit" className="btn btn-sm">
@@ -230,7 +270,45 @@ export default async function AccountPage({ searchParams }) {
         </section>
       )}
 
-      <section className="card">
+      {active && canManage && (
+        <section className="card">
+          <h2>Backup dos dados</h2>
+          <p className="muted small">
+            Baixe uma planilha com os clientes, o catálogo e os pedidos da empresa em uso. Abra no
+            Excel, no Google Planilhas ou guarde o arquivo como cópia de segurança.
+          </p>
+          <a href="/conta/backup" className="btn btn-primary" download>
+            Baixar planilha (.csv)
+          </a>
+        </section>
+      )}
+      </>
+      )}
+
+      {section === "perfil" && (
+      <>
+      <section className="card" id="perfil">
+        <h2>Meus dados</h2>
+        <p className="muted small">Informações pessoais deste login. Não mudam nada na empresa.</p>
+        <dl className="gf-profile-facts">
+          <div>
+            <dt>Nome</dt>
+            <dd>{user.name}</dd>
+          </div>
+          <div>
+            <dt>E-mail de acesso</dt>
+            <dd>{user.email}</dd>
+          </div>
+          {active && (
+            <div>
+              <dt>Papel em {activeName}</dt>
+              <dd>{roleLabel}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+
+      <section className="card" id="senha">
         <h2>Trocar senha</h2>
         <p className="muted small">As outras sessões desta conta serão encerradas.</p>
 
@@ -270,17 +348,7 @@ export default async function AccountPage({ searchParams }) {
         <RecoveryForm hasCode={Boolean(codeDate)} />
       </section>
 
-      {active && canManage && (
-        <section className="card">
-          <h2>Backup dos dados</h2>
-          <p className="muted small">
-            Baixe uma planilha com os clientes, o catálogo e os pedidos da empresa em uso. Abra no
-            Excel, no Google Planilhas ou guarde o arquivo como cópia de segurança.
-          </p>
-          <a href="/conta/backup" className="btn btn-primary" download>
-            Baixar planilha (.csv)
-          </a>
-        </section>
+      </>
       )}
     </>
   );
