@@ -15,6 +15,11 @@ const ERROR_MESSAGES = {
     "Esta conta Google ainda não tem acesso cadastrado. Peça um convite ao administrador ou entre com e-mail e senha.",
   google_config:
     "O login com Google ainda está sendo configurado neste ambiente. Use e-mail e senha por enquanto.",
+  microsoft: "Não foi possível concluir o login com a Microsoft. Tente novamente.",
+  microsoft_sem_conta:
+    "Esta conta Microsoft ainda não tem acesso cadastrado. Peça um convite ao administrador ou entre com e-mail e senha.",
+  microsoft_config:
+    "O login com Microsoft ainda está sendo configurado neste ambiente. Use e-mail e senha por enquanto.",
 };
 
 const LEGAL_COPY = {
@@ -45,7 +50,7 @@ export function LoginClient({ errorCode, okCode }) {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === "google" || saved === "email") setLastMethod(saved);
+      if (saved === "google" || saved === "microsoft" || saved === "email") setLastMethod(saved);
     } catch {}
   }, []);
 
@@ -58,12 +63,12 @@ export function LoginClient({ errorCode, okCode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [legalKey]);
 
-  function handleGoogleLogin() {
+  function handleOAuthLogin(provider) {
     try {
-      window.localStorage.setItem(STORAGE_KEY, "google");
+      window.localStorage.setItem(STORAGE_KEY, provider);
     } catch {}
-    setSubmitting("google");
-    window.location.href = "/api/auth/google";
+    setSubmitting(provider);
+    window.location.href = `/api/auth/${provider}`;
   }
 
   async function handleEmailSubmit(e) {
@@ -162,13 +167,14 @@ export function LoginClient({ errorCode, okCode }) {
               </p>
             )}
 
-            <div className="actions-stack">
+            <div className="actions-stack actions-stack--oauth">
               <button
                 type="button"
-                className={`auth-btn${lastMethod === "google" ? " has-last-used" : ""}${submitting === "google" ? " is-loading" : ""}`}
-                onClick={handleGoogleLogin}
+                className={`auth-btn auth-btn--oauth${lastMethod === "google" ? " has-last-used" : ""}${submitting === "google" ? " is-loading" : ""}`}
+                onClick={() => handleOAuthLogin("google")}
                 disabled={submitting !== null}
                 aria-busy={submitting === "google"}
+                aria-label="Continuar com Google"
               >
                 <span className="spinner" aria-hidden="true" />
                 <span className="btn-icon" aria-hidden="true">
@@ -179,8 +185,45 @@ export function LoginClient({ errorCode, okCode }) {
                     <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z" />
                   </svg>
                 </span>
-                <span className="btn-label">
-                  {submitting === "google" ? "Conectando ao Google..." : "Continuar com Google"}
+                <span className="btn-label" aria-hidden="true">
+                  {submitting === "google" ? (
+                    "Conectando..."
+                  ) : (
+                    <>
+                      <span className="btn-label-prefix">Continuar com </span>Google
+                    </>
+                  )}
+                </span>
+                <span className="last-used-badge" aria-label="Último método usado">
+                  Último usado
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className={`auth-btn auth-btn--oauth${lastMethod === "microsoft" ? " has-last-used" : ""}${submitting === "microsoft" ? " is-loading" : ""}`}
+                onClick={() => handleOAuthLogin("microsoft")}
+                disabled={submitting !== null}
+                aria-busy={submitting === "microsoft"}
+                aria-label="Continuar com Microsoft"
+              >
+                <span className="spinner" aria-hidden="true" />
+                <span className="btn-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20">
+                    <rect x="1" y="1" width="10.5" height="10.5" fill="#F25022" />
+                    <rect x="12.5" y="1" width="10.5" height="10.5" fill="#7FBA00" />
+                    <rect x="1" y="12.5" width="10.5" height="10.5" fill="#00A4EF" />
+                    <rect x="12.5" y="12.5" width="10.5" height="10.5" fill="#FFB900" />
+                  </svg>
+                </span>
+                <span className="btn-label" aria-hidden="true">
+                  {submitting === "microsoft" ? (
+                    "Conectando..."
+                  ) : (
+                    <>
+                      <span className="btn-label-prefix">Continuar com </span>Microsoft
+                    </>
+                  )}
                 </span>
                 <span className="last-used-badge" aria-label="Último método usado">
                   Último usado
