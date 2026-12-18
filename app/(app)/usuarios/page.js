@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { all } from "@/lib/db";
 import { deleteLogin } from "./actions";
-import ConfirmButton from "./confirm-button";
+import DeleteLoginButton from "./delete-login-button";
 import { EmailInvitePanel } from "./email-invite-controls";
 
 export const metadata = { title: "Usuários — Gumô Flow" };
@@ -12,6 +12,7 @@ const ERRORS = {
   sumiu: "Este login não existe mais. Atualize a página.",
   compartilhada:
     "Este login é dono de uma empresa usada por outra pessoa. Apague o acesso da outra pessoa antes.",
+  confirmacao: "Nada foi apagado: digite o e-mail exato do login para confirmar a exclusão.",
 };
 
 const OKS = {
@@ -88,15 +89,14 @@ export default async function UsersPage({ searchParams }) {
                 <span className="badge badge-plain">Dono</span>
               )}
               {item.id !== user.id && !item.is_owner && (
-                <ConfirmButton
+                <DeleteLoginButton
                   action={deleteLogin}
-                  fields={{ id: item.id }}
-                  label="Apagar"
-                  className="btn btn-sm btn-danger-ghost"
-                  message={
+                  id={item.id}
+                  email={item.email}
+                  warning={
                     item.owned > 0
-                      ? `Apagar o login de ${item.email}? Os clientes, o catálogo e os pedidos das empresas dele também serão apagados. Esta ação não pode ser desfeita.`
-                      : `Apagar o login de ${item.email}? A pessoa perde o acesso à empresa compartilhada. Nenhum dado é apagado.`
+                      ? "Os clientes, o catálogo, os pedidos e o histórico da Gumô IA das empresas deste login também serão apagados. Baixe o backup da empresa antes, se precisar. Esta ação não pode ser desfeita."
+                      : "A pessoa perde o acesso à empresa compartilhada. Nenhum dado da empresa é apagado."
                   }
                 />
               )}

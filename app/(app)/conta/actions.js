@@ -11,7 +11,7 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { normalizePixKey } from "@/lib/pix";
 import { newRecoveryCode, normalizeRecoveryCode } from "@/lib/recovery";
 import { canManageCompany } from "@/lib/roles";
-import { normalizeThemeAccent, normalizeThemeMode } from "@/lib/themes";
+import { normalizeThemeAccent, normalizeThemeMode, normalizeUserThemePref } from "@/lib/themes";
 
 const MAX_LOGO_BYTES = 2_000_000;
 const LOGO_TYPES = new Set(["image/jpeg", "image/png"]);
@@ -296,4 +296,16 @@ export async function saveCompanyTheme(formData) {
   revalidatePath("/clientes");
   revalidatePath("/relatorios");
   redirect("/conta?secao=empresa&ok=tema#tema");
+}
+
+// Aparência pessoal (Claro, Escuro, Automático ou padrão da empresa).
+// Qualquer login pode mudar a própria — inclusive vendedores.
+export async function saveUserTheme(formData) {
+  const user = await requireUser();
+  const pref = normalizeUserThemePref(formData.get("theme_mode"));
+
+  await run("UPDATE users SET theme_mode = ? WHERE id = ?", [pref, user.id]);
+
+  revalidatePath("/", "layout");
+  redirect("/conta?secao=perfil&ok=tema-pessoal#aparencia");
 }

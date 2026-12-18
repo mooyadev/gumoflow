@@ -4663,3 +4663,131 @@ body:has(.gf-app-v2[data-theme="dark"]) {
   border-color: var(--ok-border);
   color: var(--ok);
 }
+
+/* ==========================================================================
+   v1.9.0 — Pedidos paginados, exportação CSV, gestão do link público,
+   confirmação digitada ao apagar login e tema pessoal (Claro/Escuro/Automático)
+   ========================================================================== */
+.gf-app-v2 .gf-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.gf-app-v2 .gf-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.gf-app-v2 .gf-pager[aria-busy="true"] {
+  opacity: 0.7;
+}
+
+.gf-app-v2 .gf-pager-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gf-app-v2 .gf-pager .is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.gf-app-v2 .gf-share-manage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.gf-app-v2 .gf-share-expired {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.gf-app-v2 .gf-share-manage form {
+  margin: 0;
+}
+
+.gf-app-v2 .gf-delete-login {
+  position: relative;
+}
+
+.gf-app-v2 .gf-delete-login-panel {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  max-width: 340px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface, var(--card, #fff));
+  text-align: left;
+}
+
+.gf-app-v2 .gf-delete-login-panel input {
+  width: 100%;
+}
+
+.gf-app-v2 .gf-delete-login-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gf-app-v2 .gf-user-theme {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gf-app-v2 .gf-user-theme label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.gf-app-v2 .gf-user-theme label:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.gf-app-v2 .gf-user-theme input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .gf-app-v2 .gf-export-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .gf-app-v2 .gf-pager {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .gf-app-v2 .gf-share-manage,
+  .gf-app-v2 .gf-user-theme {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .gf-app-v2 .gf-delete-login-panel {
+    max-width: none;
+  }
+}

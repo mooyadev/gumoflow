@@ -4,11 +4,13 @@ import { requireUser } from "@/lib/auth";
 import { getActiveCompany, listArchivedCompanies, listCompanies } from "@/lib/company";
 import { get } from "@/lib/db";
 import { getCompanyRole } from "@/lib/roles";
+import { normalizeUserThemePref, USER_THEME_PREFS } from "@/lib/themes";
 import {
   addCompany,
   archiveCompany,
   changePassword,
   restoreCompany,
+  saveUserTheme,
   setActiveCompany,
 } from "./actions";
 import CompanyForm from "./company-form";
@@ -34,6 +36,7 @@ const OKS = {
   restaurada: "Empresa de volta à lista.",
   pix: "Configuração de Pix salva.",
   tema: "Tema da empresa salvo.",
+  "tema-pessoal": "Sua aparência foi salva. Vale só para o seu login.",
 };
 
 export default async function AccountPage({ searchParams }) {
@@ -237,7 +240,8 @@ export default async function AccountPage({ searchParams }) {
           <h2>Aparência e tema</h2>
           <p className="muted small">
             Personalize o modo (claro ou escuro) e a cor de destaque do painel. A cor escolhida
-            também acompanha a página pública dos pedidos enviados ao cliente.
+            também acompanha a página pública dos pedidos enviados ao cliente. Quem escolheu uma
+            aparência pessoal em Meu perfil continua vendo o próprio modo.
           </p>
 
           <ThemeForm
@@ -245,6 +249,7 @@ export default async function AccountPage({ searchParams }) {
             id={active.id}
             initialMode={active.themeMode}
             initialAccent={active.themeAccent}
+            personalMode={normalizeUserThemePref(user.themePref)}
           />
         </section>
       )}
@@ -306,6 +311,34 @@ export default async function AccountPage({ searchParams }) {
             </div>
           )}
         </dl>
+      </section>
+
+      <section className="card" id="aparencia">
+        <h2>Minha aparência</h2>
+        <p className="muted small">
+          Escolha como o painel aparece para você. Vale só para o seu login, em qualquer empresa.
+          A cor de destaque continua sendo a da empresa.
+        </p>
+        <form action={saveUserTheme} className="stack account-form">
+          <fieldset className="gf-user-theme" aria-label="Modo de aparência">
+            {USER_THEME_PREFS.map((option) => (
+              <label key={option.id || "empresa"} title={option.description}>
+                <input
+                  type="radio"
+                  name="theme_mode"
+                  value={option.id}
+                  defaultChecked={normalizeUserThemePref(user.themePref) === option.id}
+                />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div>
+            <button type="submit" className="btn btn-primary">
+              Salvar aparência
+            </button>
+          </div>
+        </form>
       </section>
 
       <section className="card" id="senha">

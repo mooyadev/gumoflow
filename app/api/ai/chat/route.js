@@ -2,8 +2,8 @@ import { getUser } from "@/lib/auth";
 import { getActiveCompany } from "@/lib/company";
 import { getDB } from "@/lib/db";
 import {
-  countMonthlyAiUsage,
   getCurrentMonthKey,
+  resolveAiQuota,
   resolveGumoIAConfig,
   runFlowGumoIAChat,
 } from "@/lib/gumo-ia";
@@ -18,21 +18,30 @@ export async function GET() {
   }
 
   const config = await resolveGumoIAConfig();
-  let usedThisMonth = 0;
+  // Cota da empresa ativa (companies.ai_monthly_limit, com fallback para
+  // GUMO_IA_MONTHLY_LIMIT), a mesma regra aplicada no POST.
+  let quota = { scope: "user", used: 0, limit: config.monthlyLimit };
 
   try {
     const db = await getDB();
-    usedThisMonth = await countMonthlyAiUsage(db, user.email, getCurrentMonthKey());
+    const company = await getActiveCompany(user.id);
+    quota = await resolveAiQuota(db, {
+      companyId: company?.id ?? null,
+      userEmail: user.email,
+      monthKey: getCurrentMonthKey(),
+      defaultLimit: config.monthlyLimit,
+    });
   } catch {
-    usedThisMonth = 0;
+    // Mantém o padrão acima.
   }
 
   return Response.json({
     configured: config.configured,
     enabled: config.enabled,
     model: config.model,
-    usedThisMonth,
-    monthlyLimit: config.monthlyLimit,
+    usedThisMonth: quota.used,
+    monthlyLimit: quota.limit,
+    quotaScope: quota.scope,
   });
 }
 

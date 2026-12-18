@@ -1,6 +1,7 @@
-import { get } from "@/lib/db";
+import { getDB } from "@/lib/db";
 import { orderNumber } from "@/lib/format";
 import { renderOrderPdf } from "@/lib/order-pdf";
+import { findPublicOrder } from "@/lib/share-link";
 
 export const runtime = "nodejs";
 
@@ -8,7 +9,8 @@ export const runtime = "nodejs";
 // O endereço leva um código longo e aleatório, criado em Pedido.
 export async function GET(request, { params }) {
   const { token } = await params;
-  const order = await get("SELECT id, number FROM orders WHERE share_token = ?", [String(token)]);
+  // Token revogado ou empresa arquivada não entregam o PDF.
+  const order = await findPublicOrder(await getDB(), token);
   if (!order) return new Response("Link inválido", { status: 404 });
 
   const { searchParams } = new URL(request.url);

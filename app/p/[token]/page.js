@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import { all, get } from "@/lib/db";
+import { all, getDB } from "@/lib/db";
 import { brl, formatDateTime, orderNumber } from "@/lib/format";
 import { generatePixQr, normalizePixText, shouldShowPixForOrder } from "@/lib/pix";
+import { findPublicOrder } from "@/lib/share-link";
 import { STATUS } from "@/lib/status";
 import { normalizeThemeAccent } from "@/lib/themes";
 import { ApproveQuoteForm, CopyPixButton } from "./public-actions";
@@ -34,19 +35,8 @@ export default async function PublicOrderPage({ params, searchParams }) {
   const cleanToken = String(token ?? "").trim();
   if (!cleanToken) notFound();
 
-  const order = await get(
-    `SELECT o.id, o.number, o.status, o.total_cents, o.created_at, o.client_approved_at,
-            o.share_token, o.company_id,
-            c.name AS client_name,
-            co.name AS company_name, co.mime AS company_mime, co.logo AS company_logo,
-            co.theme_accent,
-            co.pix_enabled, co.pix_key, co.pix_name, co.pix_city, co.pix_on_quote
-       FROM orders o
-       JOIN clients c ON c.id = o.client_id
-       JOIN companies co ON co.id = o.company_id
-      WHERE o.share_token = ?`,
-    [cleanToken],
-  );
+  // Token revogado ou empresa arquivada: a página some (404).
+  const order = await findPublicOrder(await getDB(), cleanToken);
 
   if (!order) notFound();
 

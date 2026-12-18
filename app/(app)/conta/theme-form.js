@@ -30,8 +30,15 @@ function SaveThemeButton({ disabled }) {
   );
 }
 
-export default function ThemeForm({ id, initialMode = "light", initialAccent = "blue" }) {
+export default function ThemeForm({
+  id,
+  initialMode = "light",
+  initialAccent = "blue",
+  personalMode = "",
+}) {
   const savedMode = normalizeThemeMode(initialMode);
+  // Ao sair sem salvar, volta ao modo que o login realmente usa (pessoal ou da empresa).
+  const restoreMode = personalMode === "light" || personalMode === "dark" ? personalMode : savedMode;
   const savedAccent = normalizeThemeAccent(initialAccent);
 
   const [mode, setMode] = useState(savedMode);
@@ -49,10 +56,10 @@ export default function ThemeForm({ id, initialMode = "light", initialAccent = "
   useEffect(() => {
     return () => {
       if (!submittingRef.current) {
-        applyLiveDomTheme(savedMode, savedAccent);
+        applyLiveDomTheme(restoreMode, savedAccent);
       }
     };
-  }, [savedMode, savedAccent]);
+  }, [restoreMode, savedAccent]);
 
   function pickPreset(preset) {
     setMode(preset.mode);
