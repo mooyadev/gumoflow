@@ -74,3 +74,11 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
 - **Decisão:** (1) mobile do login e das páginas é `< 768px` — o split 50/50 do login passa de `620px` para `768px`; (2) KPIs viram faixa horizontal `< 640px`; (3) a topbar mobile tem só `☰` + marca e IA (ícone) + avatar, e "Sair" vai para o menu do avatar e o rodapé do menu lateral; (4) todas as mudanças são regras `max-width`, sem alterar o desktop, e o texto curto dos botões usa `.gf-label-long` (com `aria-label` completo).
 - **Consequências:** Janelas entre 620px e 767px passam a ver o login empilhado em vez do split. Leitores de tela continuam ouvindo "Novo orçamento"/"Importar planilha".
 
+---
+
+## ADR-009 — Cabeçalho compacto só por opt-in (`.gf-page-head-compact`)
+
+- **Contexto:** A v1.6.2 aplicou no mobile o layout "título + botão na mesma linha" a todo `.page-head`, usando `display: contents` no bloco do título. Em subpáginas com várias ações e selo de status (`/pedidos/[id]`), os itens caíram soltos na grade: o título sumiu e o selo ficou sob os botões.
+- **Decisão:** O layout compacto passa a ser opt-in, pela classe `.gf-page-head-compact`, usada apenas nas listas com 1 ação simples. O padrão mobile de `.page-head` é um bloco empilhado com as ações em grade flex.
+- **Consequências:** Novas páginas nascem com o cabeçalho seguro (empilhado). Para usar o compacto, a página precisa ter no máximo 1 ação simples e nenhum selo ao lado do título.
+

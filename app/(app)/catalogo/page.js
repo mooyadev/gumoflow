@@ -76,7 +76,7 @@ export default async function CatalogPage({ searchParams }) {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head gf-page-head-compact">
         <div>
           <h1>Catálogo</h1>
           <p className="muted">
