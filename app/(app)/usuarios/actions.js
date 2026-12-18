@@ -1,75 +1,15 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getSessionSecret, requireUser, SESSION_COOKIE } from "@/lib/auth";
-import { createD1Session, getSessionCookieOptions } from "@/lib/auth-session-core";
-import { get, getDB, run } from "@/lib/db";
-import { hashPassword } from "@/lib/password";
+import { requireUser } from "@/lib/auth";
+import { get, getDB } from "@/lib/db";
 
-const THIRTY_DAYS = 60 * 60 * 24 * 30;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const text = (value) => String(value ?? "").trim();
+// Convites: o único fluxo é o unificado via Resend (POST /api/auth/invite, link
+// /redefinir-senha com token de 48h). O convite legado (/convite/[token], tabela
+// `invites`, links de 30 dias sem e-mail) foi desativado na v1.6.5.
 
-// Convite novo: só o dono do Gumô Flow cria login de cliente.
-export async function createInvite(formData) {
-  const user = await requireUser();
-  if (!user.isOwner) redirect("/pedidos");
-
-  const email = text(formData.get("email")).toLowerCase().slice(0, 160);
-  const name = text(formData.get("name")).slice(0, 80);
-  const companyId = Number(formData.get("companyId")) || 0;
-
-  // Empresa existente: a pessoa entra nela em vez de criar uma nova.
-  let targetCompany = null;
-  if (companyId > 0) {
-    targetCompany = await get("SELECT id, name FROM companies WHERE id = ?", [companyId]);
-    if (!targetCompany) redirect("/usuarios?erro=empresa");
-  }
-  const companyName = targetCompany
-    ? String(targetCompany.name ?? "")
-    : text(formData.get("company")).slice(0, 80);
-
-  if (!EMAIL.test(email)) redirect("/usuarios?erro=email");
-  if (await get("SELECT id FROM users WHERE email = ?", [email])) {
-    redirect("/usuarios?erro=existe");
-  }
-  if (
-    await get(
-      "SELECT token FROM invites WHERE email = ? AND used_at IS NULL AND created_at > datetime('now', '-30 days')",
-      [email],
-    )
-  ) {
-    redirect("/usuarios?erro=pendente");
-  }
-
-  const token = randomBytes(24).toString("hex");
-
-  await run(
-    "INSERT INTO invites (token, email, name, company_name, company_id, created_by) VALUES (?, ?, ?, ?, ?, ?)",
-    [token, email, name, companyName, targetCompany?.id ?? null, user.id],
-  );
-
-  revalidatePath("/usuarios");
-  redirect(`/usuarios?ok=convite&token=${token}`);
-}
-
-// Cancela um convite que ainda não foi aceito: o link deixa de funcionar.
-export async function cancelInvite(formData) {
-  const user = await requireUser();
-  if (!user.isOwner) redirect("/pedidos");
-
-  const token = text(formData.get("token"));
-  await run("DELETE FROM invites WHERE token = ? AND used_at IS NULL", [token]);
-
-  revalidatePath("/usuarios");
-  redirect("/usuarios?ok=cancelado");
-}
-
-// Apaga o login de um cliente. Se ele só usa empresa dos outros, perde o acesso.
-// Se é dono de empresas, os dados dessas empresas também são apagados.
+// Apaga um login de cliente. Só o dono do Gumô Flow.
 export async function deleteLogin(formData) {
   const user = await requireUser();
   if (!user.isOwner) redirect("/pedidos");
@@ -126,82 +66,4 @@ export async function deleteLogin(formData) {
 
   revalidatePath("/usuarios");
   redirect("/usuarios?ok=excluido");
-}
-
-// Convite aceito: qualquer pessoa com o link cria a própria senha.
-export async function acceptInvite(formData) {
-  const token = String(formData.get("token") ?? "");
-  const back = `/convite/${token}`;
-
-  const invite = await get(
-    "SELECT * FROM invites WHERE token = ? AND used_at IS NULL AND created_at > datetime('now', '-30 days')",
-    [token],
-  );
-  if (!invite) redirect(`${back}?erro=valido`);
-
-  const password = String(formData.get("password") ?? "");
-  if (password.length < 8) redirect(`${back}?erro=curta`);
-
-  if (await get("SELECT id FROM users WHERE email = ?", [invite.email])) {
-    await run("UPDATE invites SET used_at = datetime('now') WHERE token = ?", [token]);
-    redirect(`${back}?erro=usado`);
-  }
-
-  const name = text(formData.get("name")).slice(0, 80) || invite.name || invite.email.split("@")[0];
-
-  // Convite para empresa existente: entra como membro, sem criar empresa.
-  const targetCompany = invite.company_id
-    ? await get("SELECT id FROM companies WHERE id = ?", [invite.company_id])
-    : null;
-  if (invite.company_id && !targetCompany) redirect(`${back}?erro=empresa`);
-
-  const companyName =
-    text(formData.get("company")).slice(0, 80) || invite.company_name || "Minha empresa";
-
-  const db = await getDB();
-  const passwordHash = await hashPassword(password);
-
-  const statements = [
-    db.prepare("INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)").bind(
-      name,
-      invite.email,
-      passwordHash,
-    ),
-  ];
-
-  if (targetCompany) {
-    statements.push(
-      db
-        .prepare(
-          "INSERT INTO company_users (company_id, user_id) SELECT ?, id FROM users WHERE email = ?",
-        )
-        .bind(targetCompany.id, invite.email),
-    );
-  } else {
-    statements.push(
-      db
-        .prepare("INSERT INTO companies (user_id, name) SELECT id, ? FROM users WHERE email = ?")
-        .bind(companyName, invite.email),
-    );
-  }
-
-  statements.push(
-    db.prepare("UPDATE invites SET used_at = datetime('now') WHERE token = ?").bind(token),
-  );
-
-  await db.batch(statements);
-
-  const created = await get("SELECT id FROM users WHERE email = ?", [invite.email]);
-  if (!created) redirect(`${back}?erro=valido`);
-
-  const sessionSecret = await getSessionSecret();
-  const session = await createD1Session(db, created.id, { sessionSecret });
-
-  (await cookies()).set(
-    SESSION_COOKIE,
-    session.cookieValue,
-    getSessionCookieOptions({ secure: process.env.NODE_ENV === "production" }),
-  );
-
-  redirect("/pedidos");
 }

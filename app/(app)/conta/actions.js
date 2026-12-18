@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionSecret, requireUser, SESSION_COOKIE } from "@/lib/auth";
-import { extractSessionToken } from "@/lib/auth-session-core";
+import { extractSessionToken, hashSessionToken } from "@/lib/auth-session-core";
 import { canAccessCompany, COMPANY_COOKIE, getActiveCompany } from "@/lib/company";
 import { get, run } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
@@ -61,7 +61,8 @@ export async function changePassword(formData) {
   const cookieValue = (await cookies()).get(SESSION_COOKIE)?.value ?? "";
   const sessionSecret = await getSessionSecret();
   const token = (await extractSessionToken(cookieValue, sessionSecret)) ?? "";
-  await run("DELETE FROM sessions WHERE user_id = ? AND token <> ?", [user.id, token]);
+  const tokenHash = token ? await hashSessionToken(token) : "";
+  await run("DELETE FROM sessions WHERE user_id = ? AND token <> ?", [user.id, tokenHash]);
 
   redirect("/conta?ok=senha");
 }

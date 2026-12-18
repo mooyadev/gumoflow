@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-export function EmailInvitePanel({ companies = [] }) {
-  const [open, setOpen] = useState(false);
+export function EmailInvitePanel({ companies = [], defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [companyId, setCompanyId] = useState("");
@@ -47,18 +47,20 @@ export function EmailInvitePanel({ companies = [] }) {
   }
 
   return (
-    <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border, #e5e7eb)" }}>
-      <button
-        type="button"
-        className="btn btn-sm"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-      >
-        {open ? "Fechar envio por e-mail" : "Convidar / Enviar link de acesso por e-mail"}
-      </button>
+    <div style={defaultOpen ? undefined : { marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border, #e5e7eb)" }}>
+      {!defaultOpen && (
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+        >
+          {open ? "Fechar envio por e-mail" : "Convidar / Enviar link de acesso por e-mail"}
+        </button>
+      )}
 
       {open && (
-        <form onSubmit={handleSubmit} className="form-grid" style={{ marginTop: 12 }}>
+        <form onSubmit={handleSubmit} className="form-grid" style={defaultOpen ? undefined : { marginTop: 12 }}>
           <label className="field">
             <span>Nome da pessoa</span>
             <input
@@ -101,7 +103,7 @@ export function EmailInvitePanel({ companies = [] }) {
             </label>
           )}
           <div className="span-all">
-            <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>
+            <button type="submit" className={defaultOpen ? "btn btn-primary" : "btn btn-primary btn-sm"} disabled={loading}>
               {loading ? "Enviando..." : "Enviar link de acesso (48h)"}
             </button>
           </div>

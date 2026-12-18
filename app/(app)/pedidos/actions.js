@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all, get, getDB, run } from "@/lib/db";
+import { insertOrderWithNumber } from "@/lib/order-number";
 import { stockStatements } from "@/lib/stock";
 import { nextStatus } from "@/lib/status";
 
@@ -49,14 +50,10 @@ export async function createOrder(input) {
       items.push({ ...product, quantity });
     }
 
-    const number = (
-      await get("SELECT COALESCE(MAX(number), 0) + 1 AS n FROM orders WHERE company_id = ?", [
-        company.id,
-      ])
-    ).n;
     const db = await getDB();
 
-    const statements = [
+    // Número sequencial com retry automático em conflito UNIQUE (criações simultâneas).
+    const number = await insertOrderWithNumber(db, company.id, (number) => [
       db
         .prepare(
           "INSERT INTO orders (company_id, number, client_id, status, total_cents, created_by) VALUES (?, ?, ?, 'orcamento', ?, ?)",
@@ -69,9 +66,7 @@ export async function createOrder(input) {
           )
           .bind(number, company.id, item.id, item.name, item.unit, item.quantity, item.price_cents),
       ),
-    ];
-
-    await db.batch(statements);
+    ]);
 
     const saved = await get("SELECT id FROM orders WHERE number = ? AND company_id = ?", [
       number,
@@ -192,12 +187,10 @@ export async function duplicateOrder(formData) {
   );
   if (items.length === 0) redirect(`/pedidos/${id}`);
 
-  const number = (
-    await get("SELECT COALESCE(MAX(number), 0) + 1 AS n FROM orders WHERE company_id = ?", [company.id])
-  ).n;
   const db = await getDB();
 
-  await db.batch([
+  // Número sequencial com retry automático em conflito UNIQUE (criações simultâneas).
+  const number = await insertOrderWithNumber(db, company.id, (number) => [
     db
       .prepare(
         "INSERT INTO orders (company_id, number, client_id, status, total_cents, created_by) VALUES (?, ?, ?, 'orcamento', ?, ?)",

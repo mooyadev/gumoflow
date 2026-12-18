@@ -7,7 +7,12 @@ import { normalizeThemeAccent } from "@/lib/themes";
 import { ApproveQuoteForm, CopyPixButton } from "./public-actions";
 import "./public.css";
 
-export const metadata = { title: "Pedido — Gumô Flow" };
+// Link público com token: nunca indexar e nunca vazar a URL (com o token) no Referer.
+export const metadata = {
+  title: "Pedido — Gumô Flow",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
 
 function bytesToDataUrl(rawLogo, mime) {
   if (!rawLogo) return null;
