@@ -13,16 +13,18 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 - **Edição depois da separação:** bloqueada no servidor também na corrida (edição lida em "aprovado" não grava por cima de pedido que foi para separação).
 
 ### Adicionado
-- **Link público:** botões **"Gerar novo link"** e **"Revogar link"** no pedido. A página `/p/[token]`, o PDF público e a aprovação do cliente respondem 404 com o link revogado ou com a empresa arquivada (`lib/share-link.js`).
+- **Link público:** botões **"Gerar novo link"** e **"Revogar link"** no pedido. A página `/p/[token]`, o PDF público e a aprovação do cliente respondem 404 com o link revogado, expirado ou com a empresa arquivada (`lib/share-link.js`).
+- **Expiração automática do link público:** todo link criado ou trocado vale **30 dias** (`orders.share_expires_at`). O pedido mostra "Válido até dd/mm/aaaa"; expirado, avisa e oferece "Gerar novo link". Link expirado não entra no WhatsApp da lista nem do pedido. Links anteriores à v1.9.0 ganham 30 dias a partir da migração (não caem de uma vez no deploy).
 - **Exclusão de login com confirmação digitada** (o e-mail exato). Os registros da Gumô IA das empresas apagadas somem junto; os de empresas compartilhadas ficam anonimizados e seguem na cota da empresa (`lib/user-deletion.js`).
 - **Tema pessoal (Claro / Escuro / Automático)** em Conta → Minha aparência, para todos os papéis (inclusive vendedor), com `themeColor` dinâmico. O Automático acompanha o aparelho sem script inline (`app/(app)/theme-sync.js`).
 - **`/pedidos`:** paginação de 50 em 50 no D1, filtro/busca/página sincronizados na URL (`?status=&q=&pagina=`) e **Exportar CSV** dos pedidos filtrados (`/pedidos/exportar`, UTF-8 com BOM, `;`, proteção contra fórmula).
 - **`POST /api/internal/provision-tenant`** (Gumô Núcleo → Flow), espelho do `worker/provision.js` do Bid: `Authorization: Bearer` comparado em tempo constante com `FLOW_PROVISION_TOKEN` (se definido) ou `NUCLEO_SYNC_TOKEN`. Idempotente por e-mail e por CNPJ, cria empresa + dono sem senha (`password_hash = ''`) e envia o convite pelo Resend (48 h, um só convite pendente). Devolve o `company_id` real em `tenantId`/`companyId` (`lib/provision-tenant.js`).
-- **Cota da Gumô IA por empresa** (`companies.ai_monthly_limit`, definida pelo `messagesLimit` do provisionamento), somada a todos os logins. Telemetria agregada por `company_id` estável com `limit_scope` (`company`/`user`) em `/api/internal/ai-usage`.
+  - `ai_monthly_limit` opcional (aliases `aiMonthlyLimit`/`messagesLimit`): inteiro > 0, teto 100.000, gravado em `companies.ai_monthly_limit`; ausente mantém a cota atual; inválido → 400. A resposta devolve o `ai_monthly_limit` em vigor (`null` = segue `GUMO_IA_MONTHLY_LIMIT`).
+- **Cota da Gumô IA por empresa (`company_id`):** `lib/gumo-ia.js` (`resolveAiQuota`) aplica `companies.ai_monthly_limit` ou, sem cota própria, `GUMO_IA_MONTHLY_LIMIT`, somando todos os logins da empresa. O controle por login (ADR-004) continua, com o mesmo teto. O drawer e o `GET /api/ai/chat` mostram o uso da empresa (`quotaScope`). Telemetria em `/api/internal/ai-usage` agregada por `company_id` com `limit_scope: "company"` e `limit_source` (`company`/`default`).
 
 ### Alterado
 - **D1 / performance:** itens do pedido carregam os produtos com `WHERE id IN (...)` (sem N+1). A cota de IA usa `user_email = ?` com e-mail em minúsculas e aproveita o índice (`user_email`, `month_key`). Novos índices `idx_ai_usage_logs_company_month`, `idx_movements_order` e `idx_companies_cnpj`.
-- **Schema v5** (`migrateV5`, idempotente, sem `PRAGMA`): `orders.status_lock`, `users.theme_mode`, `companies.cnpj`, `companies.ai_monthly_limit`, `ai_usage_logs.company_id` e normalização única do histórico da IA. Sem mudança em `wrangler.jsonc`.
+- **Schema v5** (`migrateV5`, idempotente, sem `PRAGMA`): `orders.status_lock`, `orders.share_expires_at`, `users.theme_mode`, `companies.cnpj`, `companies.ai_monthly_limit`, `ai_usage_logs.company_id` e normalização única do histórico da IA. Sem mudança em `wrangler.jsonc`.
 - Versão sincronizada para `1.9.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
 - Testes em `tests/onda1-flow.test.mjs` (estoque duplo, concorrência, revogação de link, exclusão de login, lista/CSV, tema, cota de IA e provisionamento).
 

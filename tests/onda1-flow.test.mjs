@@ -19,6 +19,7 @@ import {
   findPublicOrder,
   regenerateShareToken,
   revokeShareToken,
+  SHARE_LINK_TTL_DAYS,
 } from "../lib/share-link.js";
 import {
   buildOrderListSearch,
@@ -35,7 +36,7 @@ import {
   resolveThemeColor,
   THEME_COLOR_BY_MODE,
 } from "../lib/themes.js";
-import { countMonthlyAiUsage, recordAiUsage, runFlowGumoIAChat } from "../lib/gumo-ia.js";
+import { countMonthlyAiUsage, recordAiUsage, resolveAiQuota, runFlowGumoIAChat } from "../lib/gumo-ia.js";
 
 // ---------------------------------------------------------------------------
 // Adaptador D1 → node:sqlite (prepare/bind/first/all/run, exec por linha, batch atômico)
@@ -419,6 +420,95 @@ test("link público: empresa arquivada não abre nem aprova; token malformado é
   assert.equal(await findPublicOrder(db, ""), null);
 });
 
+function daysUntil(db, isoSql) {
+  return Number(one(db, "SELECT julianday(?) - julianday('now') AS d", isoSql).d);
+}
+
+test("link público: expira sozinho em 30 dias e o expirado não abre nem aprova", async () => {
+  assert.equal(SHARE_LINK_TTL_DAYS, 30);
+  const db = await freshDb();
+  const seed = await seedCompany(db);
+  const orderId = await newOrder(db, seed, [{ productId: seed.p1, quantity: 1 }]);
+
+  const link = await regenerateShareToken(db, { companyId: seed.companyId, orderId, onlyIfMissing: true });
+  assert.equal(link.created, true);
+  const days = daysUntil(db, link.expiresAt);
+  assert.ok(days > 29.9 && days <= 30, `expira em ~30 dias (${days})`);
+  assert.ok(await findPublicOrder(db, link.token));
+
+  // O tempo passou: o mesmo endereço some e não aprova mais.
+  exec(db, "UPDATE orders SET share_expires_at = datetime('now', '-1 minute') WHERE id = ?", orderId);
+  assert.equal(await findPublicOrder(db, link.token), null);
+  const approve = await approvePublicQuoteCore(db, link.token);
+  assert.equal(approve.ok, false);
+  assert.equal(approve.reason, "not_found");
+  assert.equal(one(db, "SELECT status FROM orders WHERE id = ?", orderId).status, "orcamento");
+
+  // "Criar link" com o link expirado gera outro, de novo com 30 dias.
+  const renewed = await regenerateShareToken(db, { companyId: seed.companyId, orderId, onlyIfMissing: true });
+  assert.equal(renewed.created, true);
+  assert.notEqual(renewed.token, link.token);
+  assert.ok(daysUntil(db, renewed.expiresAt) > 29.9);
+  assert.equal(await findPublicOrder(db, link.token), null);
+  assert.ok(await findPublicOrder(db, renewed.token));
+  assert.equal((await approvePublicQuoteCore(db, renewed.token)).ok, true);
+});
+
+test("link público: gerar novo renova os 30 dias; revogar apaga token e validade", async () => {
+  const db = await freshDb();
+  const seed = await seedCompany(db);
+  const orderId = await newOrder(db, seed, [{ productId: seed.p1, quantity: 1 }]);
+  await regenerateShareToken(db, { companyId: seed.companyId, orderId });
+  exec(db, "UPDATE orders SET share_expires_at = datetime('now', '+2 days') WHERE id = ?", orderId);
+
+  const kept = await regenerateShareToken(db, { companyId: seed.companyId, orderId, onlyIfMissing: true });
+  assert.equal(kept.created, false, "link válido é mantido ao 'Criar link'");
+  assert.ok(daysUntil(db, kept.expiresAt) < 3);
+
+  const fresh = await regenerateShareToken(db, { companyId: seed.companyId, orderId });
+  assert.ok(daysUntil(db, fresh.expiresAt) > 29.9, "Gerar novo link volta a valer 30 dias");
+
+  const custom = await regenerateShareToken(db, { companyId: seed.companyId, orderId, ttlDays: 7 });
+  const customDays = daysUntil(db, custom.expiresAt);
+  assert.ok(customDays > 6.9 && customDays <= 7);
+
+  await revokeShareToken(db, { companyId: seed.companyId, orderId });
+  const row = one(db, "SELECT share_token, share_expires_at FROM orders WHERE id = ?", orderId);
+  assert.equal(row.share_token, null);
+  assert.equal(row.share_expires_at, null);
+});
+
+test("link público: link sem validade (anterior à v1.9.0) ganha 30 dias na migração", async () => {
+  const db = await freshDb();
+  const seed = await seedCompany(db);
+  const orderId = await newOrder(db, seed, [{ productId: seed.p1, quantity: 1 }]);
+  const legacy = "ab".repeat(18);
+  exec(db, "UPDATE orders SET share_token = ?, share_expires_at = NULL WHERE id = ?", legacy, orderId);
+  assert.equal(await findPublicOrder(db, legacy), null, "sem validade não abre");
+
+  exec(db, "DELETE FROM app_meta WHERE key = 'share_link_expiry'");
+  exec(db, "UPDATE app_meta SET value = '4' WHERE key = 'schema_version'");
+  await ensureSchema(db, {});
+  const expires = one(db, "SELECT share_expires_at FROM orders WHERE id = ?", orderId).share_expires_at;
+  assert.ok(daysUntil(db, expires) > 29.9);
+  assert.ok(await findPublicOrder(db, legacy));
+});
+
+test("lista de pedidos: link expirado não vai para o WhatsApp da lista", async () => {
+  const db = await freshDb();
+  const seed = await seedCompany(db);
+  const a = await newOrder(db, seed, [{ productId: seed.p1, quantity: 1 }]);
+  const b = await newOrder(db, seed, [{ productId: seed.p1, quantity: 1 }]);
+  const linkA = await regenerateShareToken(db, { companyId: seed.companyId, orderId: a });
+  await regenerateShareToken(db, { companyId: seed.companyId, orderId: b });
+  exec(db, "UPDATE orders SET share_expires_at = datetime('now', '-1 day') WHERE id = ?", b);
+
+  const { rows } = await loadOrdersPage(db, { companyId: seed.companyId });
+  const byId = new Map(rows.map((r) => [Number(r.id), r.share_token]));
+  assert.equal(byId.get(a), linkA.token);
+  assert.equal(byId.get(b), null);
+});
+
 // ---------------------------------------------------------------------------
 // Exclusão de login
 // ---------------------------------------------------------------------------
@@ -569,6 +659,86 @@ test("Gumô IA: uso gravado em minúsculas e cota da empresa bloqueia com 429", 
   assert.equal(result.statusCode, 429);
   assert.equal(result.companyMonthlyLimit, 1);
   assert.equal(called, false);
+});
+
+test("Gumô IA: cota por empresa usa ai_monthly_limit e cai para GUMO_IA_MONTHLY_LIMIT", async () => {
+  const db = await freshDb();
+  const seed = await seedCompany(db);
+  const other = await seedCompany(db, { email: "b@outra.com.br", name: "Outra" });
+  const month = "2026-12";
+  for (const email of ["dono@loja.com.br", "vendedor@loja.com.br", "vendedor@loja.com.br"]) {
+    await recordAiUsage(db, { userEmail: email, companyId: seed.companyId, monthKey: month });
+  }
+  await recordAiUsage(db, { userEmail: "b@outra.com.br", companyId: other.companyId, monthKey: month });
+
+  // Sem cota própria: GUMO_IA_MONTHLY_LIMIT, somando todos os logins da empresa.
+  const fallback = await resolveAiQuota(db, { companyId: seed.companyId, userEmail: "dono@loja.com.br", monthKey: month, defaultLimit: 3 });
+  assert.deepEqual(
+    { scope: fallback.scope, limit: fallback.limit, used: fallback.used, userUsed: fallback.userUsed, source: fallback.companyLimitSource },
+    { scope: "company", limit: 3, used: 3, userUsed: 1, source: "default" },
+  );
+
+  // Cota própria gravada pelo provisionamento.
+  exec(db, "UPDATE companies SET ai_monthly_limit = 50 WHERE id = ?", seed.companyId);
+  const own = await resolveAiQuota(db, { companyId: seed.companyId, userEmail: "dono@loja.com.br", monthKey: month, defaultLimit: 3 });
+  assert.equal(own.limit, 50);
+  assert.equal(own.companyLimitSource, "company");
+
+  // Sem empresa ativa: cota por login.
+  const noCompany = await resolveAiQuota(db, { userEmail: "vendedor@loja.com.br", monthKey: month, defaultLimit: 3 });
+  assert.equal(noCompany.scope, "user");
+  assert.equal(noCompany.used, 2);
+
+  // A outra empresa não é afetada pelo uso desta.
+  const otherQuota = await resolveAiQuota(db, { companyId: other.companyId, userEmail: "b@outra.com.br", monthKey: month, defaultLimit: 3 });
+  assert.equal(otherQuota.used, 1);
+});
+
+test("Gumô IA: fallback de GUMO_IA_MONTHLY_LIMIT bloqueia a empresa inteira (429) e o drawer recebe a cota da empresa", async () => {
+  const db = await freshDb();
+  const seed = await seedCompany(db);
+  const now = new Date("2026-12-18T12:00:00Z");
+  await recordAiUsage(db, { userEmail: "dono@loja.com.br", companyId: seed.companyId, monthKey: "2026-12" });
+  await recordAiUsage(db, { userEmail: "vendedor@loja.com.br", companyId: seed.companyId, monthKey: "2026-12" });
+
+  const env = { GEMINI_API_KEY: "teste", GUMO_IA_ENABLED: "true", GUMO_IA_MONTHLY_LIMIT: "2" };
+  let called = false;
+  const blocked = await runFlowGumoIAChat({
+    message: "Resumo do dia",
+    db,
+    companyId: seed.companyId,
+    userEmail: "novo@loja.com.br",
+    env,
+    fetchImpl: async () => {
+      called = true;
+      throw new Error("não deveria chamar a IA");
+    },
+    now,
+  });
+  assert.equal(blocked.statusCode, 429);
+  assert.equal(blocked.quotaScope, "company");
+  assert.equal(blocked.usedThisMonth, 2);
+  assert.equal(blocked.monthlyLimit, 2);
+  assert.match(blocked.error, /Sua empresa atingiu/);
+  assert.equal(called, false);
+
+  // Cota própria maior libera a empresa: a resposta conta o uso da empresa.
+  exec(db, "UPDATE companies SET ai_monthly_limit = 10 WHERE id = ?", seed.companyId);
+  const ok = await runFlowGumoIAChat({
+    message: "Resumo do dia",
+    db,
+    companyId: seed.companyId,
+    userEmail: "novo@loja.com.br",
+    env,
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ outputs: [{ type: "text", text: "Tudo certo." }] }), { status: 200 }),
+    sleepImpl: async () => {},
+    now,
+  });
+  assert.equal(ok.statusCode, 200, ok.error);
+  assert.equal(ok.monthlyLimit, 10);
+  assert.equal(ok.usedThisMonth, 3);
+  assert.equal(Number(one(db, "SELECT COUNT(*) AS n FROM ai_usage_logs WHERE company_id = ?", seed.companyId).n), 3);
 });
 
 test("migração v5: normaliza e-mails antigos da IA e liga à empresa do login", async () => {
@@ -736,4 +906,40 @@ test("provision-tenant: Resend ausente não quebra o provisionamento; login desa
   exec(db, "INSERT INTO users (name, email, password_hash, active) VALUES ('Off', 'off@loja.com.br', 'h', 0)");
   const off = await handleProvisionTenant(provisionRequest({ tenantName: "Off", ownerEmail: "off@loja.com.br" }), { db, env });
   assert.equal(off.status, 409);
+});
+
+test("provision-tenant: ai_monthly_limit é opcional, gravado na empresa e validado", async () => {
+  const db = await freshDb();
+  const env = { NUCLEO_SYNC_TOKEN: TOKEN };
+  const base = { tenantName: "Cota IA", ownerEmail: "cota@ia.com.br", sendInviteEmail: false };
+
+  const withoutLimit = await handleProvisionTenant(provisionRequest(base), { db, env });
+  assert.equal(withoutLimit.status, 201);
+  assert.equal(withoutLimit.body.ai_monthly_limit, null, "sem cota própria: segue GUMO_IA_MONTHLY_LIMIT");
+  const companyId = withoutLimit.body.companyId;
+
+  const set = await handleProvisionTenant(provisionRequest({ ...base, ai_monthly_limit: 750 }), { db, env });
+  assert.equal(set.status, 200);
+  assert.equal(set.body.ai_monthly_limit, 750);
+  assert.equal(Number(one(db, "SELECT ai_monthly_limit AS l FROM companies WHERE id = ?", companyId).l), 750);
+
+  // Reenvio sem o campo mantém a cota gravada.
+  const keep = await handleProvisionTenant(provisionRequest(base), { db, env });
+  assert.equal(keep.body.ai_monthly_limit, 750);
+
+  // Aliases aceitos e teto de segurança.
+  await handleProvisionTenant(provisionRequest({ ...base, aiMonthlyLimit: "300" }), { db, env });
+  assert.equal(Number(one(db, "SELECT ai_monthly_limit AS l FROM companies WHERE id = ?", companyId).l), 300);
+  const capped = await handleProvisionTenant(provisionRequest({ ...base, ai_monthly_limit: 10_000_000 }), { db, env });
+  assert.equal(capped.body.ai_monthly_limit, 100_000);
+
+  for (const bad of [0, -5, 1.5, "muito"]) {
+    const res = await handleProvisionTenant(provisionRequest({ ...base, ai_monthly_limit: bad }), { db, env });
+    assert.equal(res.status, 400, `ai_monthly_limit=${bad}`);
+  }
+  assert.equal(Number(one(db, "SELECT ai_monthly_limit AS l FROM companies WHERE id = ?", companyId).l), 100_000);
+
+  // A cota gravada é a que a Gumô IA aplica para a empresa.
+  const quota = await resolveAiQuota(db, { companyId, userEmail: "cota@ia.com.br", monthKey: "2026-12", defaultLimit: 200 });
+  assert.equal(quota.limit, 100_000);
 });
