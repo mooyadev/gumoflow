@@ -4,6 +4,18 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.6.3] — Gumô IA em tela cheia no mobile
+
+### Corrigido
+- **Painel da Gumô IA achatado no celular:** o drawer era renderizado dentro da topbar sticky, cujo `backdrop-filter` vira o "containing block" de `position: fixed` — em `390×844` o painel ficava com 58px de altura (a altura da topbar), com a tela de fundo aparecendo e o campo de mensagem flutuando. Agora o painel é renderizado via portal em `#gf-app-root` (mantém as variáveis de tema).
+
+### Alterado
+- **Mobile (< 768px):** a Gumô IA abre em tela cheia (`position: fixed; inset: 0; height: 100dvh`), fundo opaco com `z-index` acima da topbar, da barra inferior e do menu lateral; cabeçalho fixo no topo, conversa com `flex: 1; min-height: 0; overflow-y: auto` e formulário preso no rodapé com `env(safe-area-inset-bottom)`. A rolagem da página de fundo fica travada enquanto o painel está aberto. Campo com fonte de 16px (sem zoom do iOS). O drawer lateral do desktop segue igual.
+- **Cabeçalho da Gumô IA:** o selo `Gemini Conectado` passa a ser `Conectada` (como no Gumô Bid) e o nome técnico do modelo (`gemini-...`) deixa de ser exibido — o subtítulo mostra `Copiloto de Vendas e Estoque · <empresa>`. O rodapé das respostas mostra `Gumô IA` no lugar do nome do modelo.
+- Versão sincronizada para `1.6.3` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+
+---
+
 ## [1.6.2] — Polimento mobile-first (paridade visual Gumô Bid)
 
 ### Alterado
