@@ -44,11 +44,11 @@ export async function changePassword(formData) {
   const current = String(formData.get("current") ?? "");
   const next = String(formData.get("next") ?? "");
 
-  if (next.length < 8) redirect("/conta?erro=curta");
+  if (next.length < 8) redirect("/conta?secao=perfil&erro=curta");
 
   const stored = await get("SELECT password_hash FROM users WHERE id = ?", [user.id]);
   if (!stored || !(await verifyPassword(current, stored.password_hash))) {
-    redirect("/conta?erro=atual");
+    redirect("/conta?secao=perfil&erro=atual");
   }
 
   await run("UPDATE users SET password_hash = ?, password_updated_at = ? WHERE id = ?", [
@@ -64,7 +64,7 @@ export async function changePassword(formData) {
   const tokenHash = token ? await hashSessionToken(token) : "";
   await run("DELETE FROM sessions WHERE user_id = ? AND token <> ?", [user.id, tokenHash]);
 
-  redirect("/conta?ok=senha");
+  redirect("/conta?secao=perfil&ok=senha");
 }
 
 // Cria um código novo. O antigo deixa de valer. O código aparece uma vez só.
@@ -87,13 +87,13 @@ export async function saveCompany(formData) {
   const id = parseId(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
 
-  if (!(await ownCompany(user.id, id))) redirect("/conta?erro=empresa");
-  if (!(await canManageCompany(user.id, id))) redirect("/conta?erro=dono");
+  if (!(await ownCompany(user.id, id))) redirect("/conta?secao=empresa&erro=empresa");
+  if (!(await canManageCompany(user.id, id))) redirect("/conta?secao=empresa&erro=dono");
 
   await run("UPDATE companies SET name = ?, updated_at = datetime('now') WHERE id = ?", [name, id]);
 
   revalidatePath("/conta");
-  redirect("/conta?ok=empresa");
+  redirect("/conta?secao=empresa&ok=empresa");
 }
 
 // Tira a empresa da lista sem apagar nada. Ela pode voltar depois.
@@ -104,14 +104,14 @@ export async function archiveCompany(formData) {
   const company = await get("SELECT id, user_id FROM companies WHERE id = ? AND archived_at IS NULL", [
     id,
   ]);
-  if (!company || company.user_id !== user.id) redirect("/conta?erro=empresa");
+  if (!company || company.user_id !== user.id) redirect("/conta?secao=empresa&erro=empresa");
 
   // Pelo menos uma empresa ativa fica sempre.
   const rest = await get(
     "SELECT COUNT(*) AS n FROM companies WHERE user_id = ? AND archived_at IS NULL AND id <> ?",
     [user.id, id],
   );
-  if (!rest?.n) redirect("/conta?erro=ultima");
+  if (!rest?.n) redirect("/conta?secao=empresa&erro=ultima");
 
   await run("UPDATE companies SET archived_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", [
     id,
@@ -120,7 +120,7 @@ export async function archiveCompany(formData) {
 
   revalidatePath("/conta");
   revalidatePath("/pedidos");
-  redirect("/conta?ok=arquivada");
+  redirect("/conta?secao=empresa&ok=arquivada");
 }
 
 // Devolve a empresa arquivada para a lista.
@@ -132,7 +132,7 @@ export async function restoreCompany(formData) {
     "SELECT id, user_id FROM companies WHERE id = ? AND archived_at IS NOT NULL",
     [id],
   );
-  if (!company || company.user_id !== user.id) redirect("/conta?erro=empresa");
+  if (!company || company.user_id !== user.id) redirect("/conta?secao=empresa&erro=empresa");
 
   await run(
     "UPDATE companies SET archived_at = NULL, updated_at = datetime('now') WHERE id = ?",
@@ -141,7 +141,7 @@ export async function restoreCompany(formData) {
 
   revalidatePath("/conta");
   revalidatePath("/pedidos");
-  redirect("/conta?ok=restaurada");
+  redirect("/conta?secao=empresa&ok=restaurada");
 }
 
 // Cria outra empresa e já passa a usá-la.
@@ -150,17 +150,17 @@ export async function addCompany(formData) {
   // O vendedor não cria empresa: quem manda no perfil é o dono.
   const current = await getActiveCompany(user.id);
   if (current && !(await canManageCompany(user.id, current.id))) {
-    redirect("/conta?erro=dono");
+    redirect("/conta?secao=empresa&erro=dono");
   }
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
 
-  if (!name) redirect("/conta?erro=empresa");
+  if (!name) redirect("/conta?secao=empresa&erro=empresa");
 
   const result = await run("INSERT INTO companies (user_id, name) VALUES (?, ?)", [user.id, name]);
   await chooseCompany(Number(result.meta.last_row_id));
 
   revalidatePath("/conta");
-  redirect("/conta?ok=empresa");
+  redirect("/conta?secao=empresa&ok=empresa");
 }
 
 // Troca o perfil ativo.
@@ -236,8 +236,8 @@ export async function saveCompanyPix(formData) {
   const user = await requireUser();
   const id = parseId(formData.get("id"));
 
-  if (!(await ownCompany(user.id, id))) redirect("/conta?erro=empresa");
-  if (!(await canManageCompany(user.id, id))) redirect("/conta?erro=dono");
+  if (!(await ownCompany(user.id, id))) redirect("/conta?secao=empresa&erro=empresa");
+  if (!(await canManageCompany(user.id, id))) redirect("/conta?secao=empresa&erro=dono");
 
   const pixEnabled =
     formData.get("pix_enabled") === "on" || formData.get("pix_enabled") === "1" ? 1 : 0;
@@ -249,7 +249,7 @@ export async function saveCompanyPix(formData) {
     formData.get("pix_on_quote") === "on" || formData.get("pix_on_quote") === "1" ? 1 : 0;
 
   if (pixEnabled === 1 && !pixKey) {
-    redirect("/conta?erro=pix_chave#pix");
+    redirect("/conta?secao=empresa&erro=pix_chave#pix");
   }
 
   await run(
@@ -266,7 +266,7 @@ export async function saveCompanyPix(formData) {
 
   revalidatePath("/conta");
   revalidatePath("/pedidos");
-  redirect("/conta?ok=pix#pix");
+  redirect("/conta?secao=empresa&ok=pix#pix");
 }
 
 // Salva a aparência e o tema da empresa (somente dono).
@@ -274,8 +274,8 @@ export async function saveCompanyTheme(formData) {
   const user = await requireUser();
   const id = parseId(formData.get("id"));
 
-  if (!(await ownCompany(user.id, id))) redirect("/conta?erro=empresa");
-  if (!(await canManageCompany(user.id, id))) redirect("/conta?erro=dono");
+  if (!(await ownCompany(user.id, id))) redirect("/conta?secao=empresa&erro=empresa");
+  if (!(await canManageCompany(user.id, id))) redirect("/conta?secao=empresa&erro=dono");
 
   const themeMode = normalizeThemeMode(formData.get("theme_mode"));
   const themeAccent = normalizeThemeAccent(formData.get("theme_accent"));
@@ -295,5 +295,5 @@ export async function saveCompanyTheme(formData) {
   revalidatePath("/catalogo");
   revalidatePath("/clientes");
   revalidatePath("/relatorios");
-  redirect("/conta?ok=tema#tema");
+  redirect("/conta?secao=empresa&ok=tema#tema");
 }

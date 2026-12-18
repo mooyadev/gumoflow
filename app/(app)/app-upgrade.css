@@ -3865,3 +3865,158 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------- Menu de conta: cabeçalho com avatar + separador ---------- */
+.gf-user-menu-head {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.gf-user-menu-avatar {
+  flex-shrink: 0;
+}
+
+.gf-user-menu-id {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gf-user-menu-id small {
+  font-size: 0.74rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gf-user-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+.gf-user-menu-panel {
+  min-width: 232px;
+}
+
+/* Card do usuário no rodapé da sidebar desktop abre o menu para cima. */
+.gf-user-menu--sidebar {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.gf-user-menu-card {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gf-user-menu-card.is-open {
+  background-color: var(--bg);
+  border-color: var(--border);
+}
+
+.gf-user-menu-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.gf-user-menu--sidebar .gf-user-menu-panel {
+  top: auto;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  min-width: 0;
+}
+
+/* ---------- /conta: abas Empresa × Meu perfil e senha ---------- */
+.gf-account-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  max-width: 620px;
+}
+
+.gf-account-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.gf-account-tab > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gf-account-tab strong {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: inherit;
+}
+
+.gf-account-tab small {
+  font-size: 0.74rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gf-account-tab:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.gf-account-tab.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  box-shadow: inset 0 0 0 1px var(--accent-border, transparent);
+}
+
+.gf-account-tab svg {
+  flex-shrink: 0;
+}
+
+.gf-profile-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+.gf-profile-facts div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.gf-profile-facts dt {
+  font-size: 0.74rem;
+  color: var(--text-faint);
+}
+
+.gf-profile-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
