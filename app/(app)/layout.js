@@ -1,12 +1,19 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { companyLabel } from "@/lib/account-sections";
-import { requireUser } from "@/lib/auth";
+import { getUser, requireUser } from "@/lib/auth";
 import { getActiveCompany, listCompanies } from "@/lib/company";
 import { computeOnboardingSteps } from "@/lib/onboarding";
 import { getOnboardingCounts } from "@/lib/onboarding-data";
 import { get } from "@/lib/db";
 import { getCompanyRole } from "@/lib/roles";
-import { resolveCompanyTheme } from "@/lib/themes";
+import {
+  normalizeUserThemePref,
+  resolveCompanyTheme,
+  resolveEffectiveThemeMode,
+  resolveThemeColor,
+  THEME_SCHEME_COOKIE,
+} from "@/lib/themes";
 import { BrandLogo } from "./brand-logo";
 import { FlowOnboarding } from "./flow-onboarding";
 import { setActiveCompany } from "./conta/actions";
@@ -19,6 +26,7 @@ import { NavLinks } from "./nav";
 import { SidebarNav } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
 import { GumoIADrawer } from "@/components/gumo-ia-drawer";
+import { ThemeSync } from "./theme-sync";
 import "./app-upgrade.css";
 
 function initials(name) {
@@ -31,13 +39,31 @@ function initials(name) {
     .toUpperCase();
 }
 
+// Modo efetivo: preferência pessoal do login > tema da empresa ativa.
+async function resolveLayoutTheme(user, company) {
+  const { mode: companyMode, accent } = resolveCompanyTheme(company);
+  const userPref = normalizeUserThemePref(user?.themePref);
+  const schemeHint = userPref === "system" ? (await cookies()).get(THEME_SCHEME_COOKIE)?.value : "";
+  const mode = resolveEffectiveThemeMode({ userPref, companyMode, schemeHint });
+  return { mode, accent, userPref };
+}
+
+// Cor da barra do navegador/PWA acompanha o tema efetivo (claro, escuro ou automático).
+export async function generateViewport() {
+  const user = await getUser();
+  if (!user) return {};
+  const company = await getActiveCompany(user.id);
+  const { mode, userPref } = await resolveLayoutTheme(user, company);
+  return { themeColor: resolveThemeColor({ userPref, effectiveMode: mode }) };
+}
+
 export default async function AppLayout({ children }) {
   const user = await requireUser();
   const [companies, company] = await Promise.all([
     listCompanies(user.id),
     getActiveCompany(user.id),
   ]);
-  const { mode: themeMode, accent: themeAccent } = resolveCompanyTheme(company);
+  const { mode: themeMode, accent: themeAccent, userPref } = await resolveLayoutTheme(user, company);
   const logoUrl = company?.hasLogo
     ? `/empresa/logo?v=${encodeURIComponent(company.version)}`
     : null;
@@ -75,7 +101,9 @@ export default async function AppLayout({ children }) {
       className="app gf-app-v2"
       data-theme={themeMode}
       data-accent={themeAccent}
+      data-theme-pref={userPref || "empresa"}
     >
+      <ThemeSync pref={userPref} />
       <MobileDrawerBackdrop />
 
       <aside id="gf-sidebar" className="sidebar gf-sidebar-v2" aria-label="Navegação lateral">
