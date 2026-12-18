@@ -4,6 +4,30 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.9.0] — Onda 1: estoque à prova de concorrência, link público revogável e provisionamento 1-clique
+
+### Corrigido
+- **Estoque duplo:** mudanças de status rodam num único `db.batch` com guarda atômica `UPDATE orders ... WHERE id = ? AND company_id = ? AND status = ?` conferida por `meta.changes` e trava `orders.status_lock`. Duplo clique, duas abas ou duas pessoas aplicam a separação (baixa) e o cancelamento (estorno) **uma única vez**. O estorno devolve exatamente o saldo líquido do pedido em `stock_movements` (`lib/order-workflow.js`).
+- **Transições inválidas:** não cancela pedido já `cancelado` ou `entregue`, e só avança uma etapa por vez.
+- **Estoque com linhas repetidas:** a conferência da separação soma as linhas do mesmo produto, na mesma transação da baixa.
+- **Edição depois da separação:** bloqueada no servidor também na corrida (edição lida em "aprovado" não grava por cima de pedido que foi para separação).
+
+### Adicionado
+- **Link público:** botões **"Gerar novo link"** e **"Revogar link"** no pedido. A página `/p/[token]`, o PDF público e a aprovação do cliente respondem 404 com o link revogado ou com a empresa arquivada (`lib/share-link.js`).
+- **Exclusão de login com confirmação digitada** (o e-mail exato). Os registros da Gumô IA das empresas apagadas somem junto; os de empresas compartilhadas ficam anonimizados e seguem na cota da empresa (`lib/user-deletion.js`).
+- **Tema pessoal (Claro / Escuro / Automático)** em Conta → Minha aparência, para todos os papéis (inclusive vendedor), com `themeColor` dinâmico. O Automático acompanha o aparelho sem script inline (`app/(app)/theme-sync.js`).
+- **`/pedidos`:** paginação de 50 em 50 no D1, filtro/busca/página sincronizados na URL (`?status=&q=&pagina=`) e **Exportar CSV** dos pedidos filtrados (`/pedidos/exportar`, UTF-8 com BOM, `;`, proteção contra fórmula).
+- **`POST /api/internal/provision-tenant`** (Gumô Núcleo → Flow), espelho do `worker/provision.js` do Bid: `Authorization: Bearer` comparado em tempo constante com `FLOW_PROVISION_TOKEN` (se definido) ou `NUCLEO_SYNC_TOKEN`. Idempotente por e-mail e por CNPJ, cria empresa + dono sem senha (`password_hash = ''`) e envia o convite pelo Resend (48 h, um só convite pendente). Devolve o `company_id` real em `tenantId`/`companyId` (`lib/provision-tenant.js`).
+- **Cota da Gumô IA por empresa** (`companies.ai_monthly_limit`, definida pelo `messagesLimit` do provisionamento), somada a todos os logins. Telemetria agregada por `company_id` estável com `limit_scope` (`company`/`user`) em `/api/internal/ai-usage`.
+
+### Alterado
+- **D1 / performance:** itens do pedido carregam os produtos com `WHERE id IN (...)` (sem N+1). A cota de IA usa `user_email = ?` com e-mail em minúsculas e aproveita o índice (`user_email`, `month_key`). Novos índices `idx_ai_usage_logs_company_month`, `idx_movements_order` e `idx_companies_cnpj`.
+- **Schema v5** (`migrateV5`, idempotente, sem `PRAGMA`): `orders.status_lock`, `users.theme_mode`, `companies.cnpj`, `companies.ai_monthly_limit`, `ai_usage_logs.company_id` e normalização única do histórico da IA. Sem mudança em `wrangler.jsonc`.
+- Versão sincronizada para `1.9.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Testes em `tests/onda1-flow.test.mjs` (estoque duplo, concorrência, revogação de link, exclusão de login, lista/CSV, tema, cota de IA e provisionamento).
+
+---
+
 ## [1.8.0] — Onboarding híbrido: boas-vindas, Spotlight e Primeiros passos
 
 ### Adicionado
