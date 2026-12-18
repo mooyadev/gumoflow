@@ -4,6 +4,25 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.7.0] — Login com Microsoft (Entra ID / Outlook / Microsoft 365)
+
+### Adicionado
+- **`GET /api/auth/microsoft`:** inicia o OAuth 2.0 da Microsoft (`login.microsoftonline.com/common`) com escopos `openid profile email User.Read`, `state` aleatório e `code_verifier` PKCE (`S256`) em cookies `HttpOnly` de 10 minutos, e `redirect_uri` `<origin>/api/auth/microsoft/callback` com a mesma origem dinâmica do Google OAuth.
+- **`GET /api/auth/microsoft/callback`:** valida `state` (comparação em tempo constante) e `code_verifier`, troca o `code` com `MICROSOFT_CLIENT_SECRET` e lê o e-mail em `graph.microsoft.com/oidc/userinfo`, com fallback para `graph.microsoft.com/v1.0/me`. Todas as chamadas usam `AbortSignal.timeout(15000)`. Os cookies do fluxo são apagados em qualquer resultado.
+- **Zero cadastro aberto:** só entra quem já existe no D1 com `active = 1`; os demais voltam para `/login?erro=microsoft_sem_conta` com a mesma mensagem de conta não convidada do Google. A sessão usa o mesmo `createD1Session` (D1 guarda só `sha256(token)`).
+- **Sem `MICROSOFT_CLIENT_ID`/`MICROSOFT_CLIENT_SECRET`:** o app segue no ar e o login mostra "O login com Microsoft ainda está sendo configurado neste ambiente".
+- **`/login`:** botões **Google** e **Microsoft** lado a lado em 2 colunas compactas (ícone oficial de 4 quadrados), com nome acessível completo "Continuar com …" e selo "Último usado" no canto. O botão **Entrar** continua inteiro acima da dobra em `390×844`.
+- Testes em `tests/microsoft-oauth.test.mjs` (início com PKCE + `state`, `state` inválido, e-mail não convidado, sessão com hash SHA-256, fallback `/me` e falha na troca do `code`).
+
+### Segurança
+- **E-mail verificado (risco "nOAuth"):** em contas corporativas a claim `email` pode ser editada pelo admin do tenant. Ela só é aceita para conta pessoal Microsoft (tenant de consumidor), `email_verified` ou `xms_edov`; senão vale o `userPrincipalName` do `/me` (sempre num domínio verificado do tenant) e `mail` só quando está no mesmo domínio do UPN. UPN de convidado (`#EXT#`) é recusado. Ver ADR-011.
+
+### Alterado
+- `auth_provider` passa a aceitar `microsoft` (conta sem senha que entrou pela Microsoft); com senha vira `both`. A redefinição de senha trata `microsoft` como SSO (`both`).
+- Versão sincronizada para `1.7.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+
+---
+
 ## [1.6.5] — Endurecimento P1/P2 (D1, autenticação, CSV e link público)
 
 ### Corrigido
