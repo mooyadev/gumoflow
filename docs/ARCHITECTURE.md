@@ -68,6 +68,7 @@ Todas as operações de catálogo, clientes, pedidos e snapshot da IA aplicam is
 - **Símbolo oficial 04A:** 4 paths exatos em `app/(app)/brand-logo.js`, `app/icon.svg`, `public/favicon.svg`, `public/brand/` e na tela de login (`app/login/login-client.js`), com acento padrão `#2563EB` (**Azul Flow**).
 - **Sistema de temas (`lib/themes.js`):** modos claro/escuro, 6 accents curados com contraste WCAG AA (>= 4.5:1) e 6 presets aplicados sem flash no layout.
 - **Gumô IA (`components/gumo-ia-drawer.js`, `lib/gumo-ia.js`, `lib/markdown.js`):**
+  - Painel renderizado via portal em `#gf-app-root` (fora da topbar com `backdrop-filter`): drawer lateral de 470px no desktop e tela cheia (`100dvh`, cabeçalho fixo, conversa rolável, envio preso no rodapé) abaixo de 768px. O cabeçalho mostra o status `Conectada` e o contexto `Copiloto de Vendas e Estoque · <empresa>`, sem o nome técnico do modelo.
   - Marca oficial `GumoIaMark` (G modular + peça em L `#7C3AED` + estrela 4 pontas gradiente `#7C3AED` → `#06B6D4`).
   - Renderizador Markdown declarativo em React (`parseMarkdownBlocks`), com bloqueio de links inseguros e zero `dangerouslySetInnerHTML`.
   - Snapshot real em D1 isolado por `company_id`, retry automático em HTTP `503`/`429`, flag `GUMO_IA_ENABLED` e limite mensal configurável (`GUMO_IA_MONTHLY_LIMIT`, padrão 200).

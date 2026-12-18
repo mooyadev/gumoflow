@@ -3680,3 +3680,79 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     font-size: 0.85rem;
   }
 }
+
+/* ---------- Gumô IA em tela cheia no mobile (< 768px) ----------
+   No desktop o painel continua como drawer lateral de 470px. */
+@media (max-width: 767px) {
+  .gf-app-v2 .gf-ia-backdrop {
+    display: none;
+  }
+
+  .gf-app-v2 .gf-ia-drawer {
+    position: fixed;
+    inset: 0;
+    z-index: 95; /* acima da topbar (30), da barra inferior (30) e do menu lateral (60) */
+    width: 100%;
+    max-width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    background: var(--surface);
+    border-left: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .gf-app-v2 .gf-ia-header {
+    flex: 0 0 auto;
+    padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
+    background: var(--surface);
+  }
+
+  .gf-app-v2 .gf-ia-header-left {
+    flex: 1 1 auto;
+  }
+
+  .gf-app-v2 .gf-ia-header-left > div {
+    min-width: 0;
+  }
+
+  .gf-app-v2 .gf-ia-header-actions {
+    flex: 0 0 auto;
+  }
+
+  .gf-app-v2 .gf-ia-close-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .gf-app-v2 .gf-ia-quota-bar {
+    flex: 0 0 auto;
+  }
+
+  .gf-app-v2 .gf-ia-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 14px;
+  }
+
+  .gf-app-v2 .gf-ia-footer {
+    flex: 0 0 auto;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .gf-app-v2 .gf-ia-input,
+  .gf-app-v2 .gf-ia-send-btn {
+    height: 46px;
+  }
+
+  /* 16px evita o zoom automático do iOS ao focar o campo */
+  .gf-app-v2 .gf-ia-input {
+    font-size: 16px;
+  }
+}

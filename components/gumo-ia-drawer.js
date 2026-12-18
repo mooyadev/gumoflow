@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { parseMarkdownBlocks } from "@/lib/markdown";
 
@@ -255,9 +256,13 @@ export function GumoIADrawer({ companyName = "Minha empresa" }) {
       if (event.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
+    // Trava a rolagem da página de fundo enquanto o painel está aberto.
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
       cancelled = true;
       window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
     };
   }, [open]);
 
@@ -351,7 +356,11 @@ export function GumoIADrawer({ companyName = "Minha empresa" }) {
         </span>
       </button>
 
-      {open && (
+      {open &&
+        // Portal para #gf-app-root: a topbar mobile usa backdrop-filter, que vira o
+        // "containing block" de position: fixed e achatava o painel na altura da
+        // topbar. Fora dela o painel ocupa a viewport e mantém as variáveis de tema.
+        createPortal(
         <>
           <div
             className="gf-ia-backdrop"
@@ -390,12 +399,12 @@ export function GumoIADrawer({ companyName = "Minha empresa" }) {
                         : statusLoading
                         ? "Verificando..."
                         : configured
-                        ? "Gemini Conectado"
+                        ? "Conectada"
                         : "Chave API pendente"}
                     </span>
                   </div>
-                  <div className="gf-ia-subtitle">
-                    {companyName} · <span className="mono">{modelName}</span>
+                  <div className="gf-ia-subtitle" title={companyName}>
+                    Copiloto de Vendas e Estoque · {companyName}
                   </div>
                 </div>
               </div>
@@ -511,9 +520,7 @@ export function GumoIADrawer({ companyName = "Minha empresa" }) {
                         <>
                           <MarkdownContent text={msg.text} />
                           <div className="gf-ia-bubble-foot">
-                            <span className="gf-ia-bubble-model mono">
-                              {msg.model || modelName}
-                            </span>
+                            <span className="gf-ia-bubble-model">Gumô IA</span>
                             <button
                               type="button"
                               className="gf-ia-copy-btn"
@@ -574,7 +581,8 @@ export function GumoIADrawer({ companyName = "Minha empresa" }) {
               </button>
             </form>
           </aside>
-        </>
+        </>,
+        document.getElementById("gf-app-root") || document.body,
       )}
     </>
   );
