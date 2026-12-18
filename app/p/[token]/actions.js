@@ -2,30 +2,23 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { get, run } from "@/lib/db";
+import { getDB } from "@/lib/db";
+import { approvePublicQuoteCore, normalizeShareToken } from "@/lib/share-link";
 
 // Permite que o cliente aprove um orçamento pela página pública /p/[token].
-// Não interfere na aprovação manual pelo vendedor e só atua quando status = 'orcamento'.
+// Não interfere na aprovação manual pelo vendedor e só atua quando status = 'orcamento',
+// com link ainda válido (não revogado) e empresa ativa (não arquivada).
 export async function approvePublicQuote(formData) {
-  const token = String(formData.get("token") ?? "").trim();
+  const token = normalizeShareToken(formData.get("token"));
   if (!token) redirect("/");
 
-  const order = await get("SELECT id, status FROM orders WHERE share_token = ?", [token]);
-  if (!order) redirect("/");
+  const result = await approvePublicQuoteCore(await getDB(), token);
+  if (!result.ok && result.reason === "not_found") redirect("/");
 
-  if (order.status === "orcamento") {
-    await run(
-      `UPDATE orders
-          SET status = 'aprovado',
-              client_approved_at = datetime('now'),
-              updated_at = datetime('now')
-        WHERE id = ? AND status = 'orcamento'`,
-      [order.id],
-    );
-
+  if (result.ok) {
     revalidatePath(`/p/${token}`);
     revalidatePath("/pedidos");
-    revalidatePath(`/pedidos/${order.id}`);
+    if (result.orderId) revalidatePath(`/pedidos/${result.orderId}`);
     revalidatePath("/relatorios");
     redirect(`/p/${token}?aprovado=1`);
   }

@@ -1,82 +1,27 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all, get, getDB, run } from "@/lib/db";
 import { insertOrderWithNumber } from "@/lib/order-number";
-import { stockStatements } from "@/lib/stock";
-import { nextStatus } from "@/lib/status";
+import { changeOrderStatusCore, createOrderCore, updateOrderCore } from "@/lib/order-workflow";
+import { regenerateShareToken, revokeShareToken } from "@/lib/share-link";
 
 export async function createOrder(input) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
+  const db = await getDB();
 
-  const clientId = Number(input?.clientId);
-  const rawItems = Array.isArray(input?.items) ? input.items : [];
-
-  if (!Number.isInteger(clientId) || clientId <= 0) {
-    return { ok: false, error: "Escolha um cliente." };
-  }
-
-  if (
-    !(await get("SELECT id FROM clients WHERE id = ? AND company_id = ? AND active = 1", [
-      clientId,
-      company.id,
-    ]))
-  ) {
-    return { ok: false, error: "Cliente não encontrado ou desativado." };
-  }
-  if (rawItems.length === 0) return { ok: false, error: "Adicione pelo menos um item." };
-
-  try {
-    const items = [];
-    let totalCents = 0;
-
-    for (const raw of rawItems) {
-      const quantity = Number(raw?.quantity);
-      if (!Number.isInteger(quantity) || quantity <= 0 || quantity > 1000000) {
-        throw new Error("Quantidade inválida.");
-      }
-      const product = await get(
-        "SELECT id, name, unit, price_cents FROM products WHERE id = ? AND company_id = ? AND active = 1",
-        [Number(raw?.productId), company.id],
-      );
-      if (!product) throw new Error("Um dos produtos não está mais disponível.");
-
-      totalCents += product.price_cents * quantity;
-      items.push({ ...product, quantity });
-    }
-
-    const db = await getDB();
-
-    // Número sequencial com retry automático em conflito UNIQUE (criações simultâneas).
-    const number = await insertOrderWithNumber(db, company.id, (number) => [
-      db
-        .prepare(
-          "INSERT INTO orders (company_id, number, client_id, status, total_cents, created_by) VALUES (?, ?, ?, 'orcamento', ?, ?)",
-        )
-        .bind(company.id, number, clientId, totalCents, user.id),
-      ...items.map((item) =>
-        db
-          .prepare(
-            "INSERT INTO order_items (order_id, product_id, description, unit, quantity, unit_price_cents) VALUES ((SELECT id FROM orders WHERE number = ? AND company_id = ?), ?, ?, ?, ?, ?)",
-          )
-          .bind(number, company.id, item.id, item.name, item.unit, item.quantity, item.price_cents),
-      ),
-    ]);
-
-    const saved = await get("SELECT id FROM orders WHERE number = ? AND company_id = ?", [
-      number,
-      company.id,
-    ]);
-    revalidatePath("/pedidos");
-    return { ok: true, id: Number(saved.id) };
-  } catch (error) {
-    return { ok: false, error: error.message || "Não foi possível salvar o orçamento." };
-  }
+  const result = await createOrderCore(db, {
+    companyId: company.id,
+    userId: user.id,
+    clientId: input?.clientId,
+    items: input?.items,
+  });
+  if (result.ok) revalidatePath("/pedidos");
+  return result;
 }
 
 // Edita um pedido que ainda não saiu para separação.
@@ -84,88 +29,19 @@ export async function createOrder(input) {
 export async function updateOrder(orderId, input) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
+  const db = await getDB();
 
-  const id = Number(orderId);
-  const clientId = Number(input?.clientId);
-  const rawItems = Array.isArray(input?.items) ? input.items : [];
-
-  const order = await get(
-    "SELECT id, status, client_id FROM orders WHERE id = ? AND company_id = ?",
-    [id, company.id],
-  );
-  if (!order) return { ok: false, error: "Pedido não encontrado." };
-  // Até "aprovado" o estoque ainda não saiu. Depois disso o pedido não muda.
-  if (!["orcamento", "aprovado"].includes(order.status)) {
-    return {
-      ok: false,
-      error: "Este pedido já saiu do estoque e não pode ser editado. Use Duplicar para criar um novo.",
-    };
-  }
-
-  if (!Number.isInteger(clientId) || clientId <= 0) {
-    return { ok: false, error: "Escolha um cliente." };
-  }
-  // Cliente desativado continua valendo se já é o cliente deste orçamento.
-  if (
-    !(await get(
-      "SELECT id FROM clients WHERE id = ? AND company_id = ? AND (active = 1 OR id = ?)",
-      [clientId, company.id, order.client_id],
-    ))
-  ) {
-    return { ok: false, error: "Cliente não encontrado ou desativado." };
-  }
-  if (rawItems.length === 0) return { ok: false, error: "Adicione pelo menos um item." };
-
-  try {
-    const previous = await all("SELECT product_id FROM order_items WHERE order_id = ?", [id]);
-    const alreadyInOrder = new Set(previous.map((row) => row.product_id));
-
-    const items = [];
-    let totalCents = 0;
-
-    for (const raw of rawItems) {
-      const quantity = Number(raw?.quantity);
-      if (!Number.isInteger(quantity) || quantity <= 0 || quantity > 1000000) {
-        throw new Error("Quantidade inválida.");
-      }
-      const product = await get(
-        "SELECT id, name, unit, price_cents, active FROM products WHERE id = ? AND company_id = ?",
-        [Number(raw?.productId), company.id],
-      );
-      // Produto desativado continua no orçamento se já estava nele.
-      if (!product || (product.active !== 1 && !alreadyInOrder.has(product.id))) {
-        throw new Error("Um dos produtos não está mais disponível.");
-      }
-
-      totalCents += product.price_cents * quantity;
-      items.push({ ...product, quantity });
-    }
-
-    const db = await getDB();
-    const statements = [
-      db.prepare("DELETE FROM order_items WHERE order_id = ?").bind(id),
-      ...items.map((item) =>
-        db
-          .prepare(
-            "INSERT INTO order_items (order_id, product_id, description, unit, quantity, unit_price_cents) VALUES (?, ?, ?, ?, ?, ?)",
-          )
-          .bind(id, item.id, item.name, item.unit, item.quantity, item.price_cents),
-      ),
-      db
-        .prepare(
-          "UPDATE orders SET client_id = ?, total_cents = ?, updated_at = datetime('now') WHERE id = ?",
-        )
-        .bind(clientId, totalCents, id),
-    ];
-
-    await db.batch(statements);
-
+  const result = await updateOrderCore(db, {
+    companyId: company.id,
+    orderId,
+    clientId: input?.clientId,
+    items: input?.items,
+  });
+  if (result.ok) {
     revalidatePath("/pedidos");
-    revalidatePath(`/pedidos/${id}`);
-    return { ok: true, id };
-  } catch (error) {
-    return { ok: false, error: error.message || "Não foi possível salvar as alterações." };
+    revalidatePath(`/pedidos/${result.id}`);
   }
+  return { ok: result.ok, id: result.id, error: result.error };
 }
 
 // Copia um pedido para um orçamento novo, com outro número e os mesmos itens.
@@ -225,21 +101,44 @@ export async function duplicateOrder(formData) {
 export async function createShareLink(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-
   const id = Number(formData.get("id"));
-  const order = await get("SELECT id, share_token FROM orders WHERE id = ? AND company_id = ?", [
-    id,
-    company.id,
-  ]);
-  if (!order) redirect("/pedidos");
+  const db = await getDB();
 
-  if (!order.share_token) {
-    const token = randomBytes(18).toString("hex");
-    await run("UPDATE orders SET share_token = ? WHERE id = ?", [token, id]);
-  }
+  const result = await regenerateShareToken(db, { companyId: company.id, orderId: id, onlyIfMissing: true });
+  if (!result.ok) redirect("/pedidos");
 
   revalidatePath(`/pedidos/${id}`);
   redirect(`/pedidos/${id}?ok=link`);
+}
+
+// Troca o link público: o endereço anterior para de funcionar na hora.
+export async function regenerateShareLink(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  const id = Number(formData.get("id"));
+  const db = await getDB();
+
+  const result = await regenerateShareToken(db, { companyId: company.id, orderId: id });
+  if (!result.ok) redirect("/pedidos");
+
+  revalidatePath(`/pedidos/${id}`);
+  revalidatePath("/pedidos");
+  redirect(`/pedidos/${id}?ok=link-novo`);
+}
+
+// Revoga o link público: quem tinha o endereço deixa de ver, baixar e aprovar.
+export async function revokeShareLink(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  const id = Number(formData.get("id"));
+  const db = await getDB();
+
+  const result = await revokeShareToken(db, { companyId: company.id, orderId: id });
+  if (!result.ok) redirect("/pedidos");
+
+  revalidatePath(`/pedidos/${id}`);
+  revalidatePath("/pedidos");
+  redirect(`/pedidos/${id}?ok=link-revogado`);
 }
 
 export async function createClientQuick(input) {
@@ -265,6 +164,18 @@ export async function createClientQuick(input) {
   }
 }
 
+// Volta para a lista mantendo filtro, busca e página (só parâmetros conhecidos).
+function listReturnPath(raw, extra) {
+  const source = new URLSearchParams(String(raw ?? "").replace(/^\?/, ""));
+  const params = new URLSearchParams();
+  for (const key of ["status", "q", "pagina"]) {
+    const value = source.get(key);
+    if (value) params.set(key, value.slice(0, 80));
+  }
+  for (const [key, value] of Object.entries(extra)) params.set(key, String(value));
+  return `/pedidos?${params.toString()}`;
+}
+
 export async function changeStatus(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
@@ -272,79 +183,31 @@ export async function changeStatus(formData) {
   const orderId = Number(formData.get("orderId"));
   const target = String(formData.get("status") ?? "");
   const stayOnList = formData.get("returnTo") === "/pedidos";
-  const fallbackPath = stayOnList ? "/pedidos" : `/pedidos/${orderId}`;
-  const stockErrorPath = stayOnList
-    ? `/pedidos?erro=estoque&pedido=${orderId}`
-    : `/pedidos/${orderId}?erro=estoque`;
-
-  const order = await get("SELECT id, status FROM orders WHERE id = ? AND company_id = ?", [
-    orderId,
-    company.id,
-  ]);
-  if (!order) redirect("/pedidos");
-  if (target !== "cancelado" && nextStatus(order.status) !== target) {
-    redirect(fallbackPath);
-  }
-
-  const items = await all(
-    "SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL",
-    [orderId],
-  );
-
-  const alreadyOut = (
-    await get("SELECT COUNT(*) AS c FROM stock_movements WHERE order_id = ? AND delta < 0", [
-      orderId,
-    ])
-  ).c;
+  const listQuery = formData.get("returnQuery");
+  const pathFor = (extra) =>
+    stayOnList
+      ? listReturnPath(listQuery, { ...extra, pedido: orderId })
+      : `/pedidos/${orderId}${extra.erro ? `?erro=${extra.erro}` : ""}`;
 
   const db = await getDB();
-  const statements = [];
+  const result = await changeOrderStatusCore(db, {
+    companyId: company.id,
+    orderId,
+    target,
+    userId: user.id,
+  });
 
-  if (target === "separacao") {
-    for (const item of items) {
-      const product = await get("SELECT stock FROM products WHERE id = ?", [item.product_id]);
-      if (!product || product.stock < item.quantity) {
-        redirect(stockErrorPath);
-      }
-      for (const statement of stockStatements({
-        productId: item.product_id,
-        delta: -item.quantity,
-        reason: "Separação de pedido",
-        orderId,
-        userId: user.id,
-      })) {
-        statements.push(db.prepare(statement.sql).bind(...statement.params));
-      }
-    }
-  } else if (target === "cancelado" && alreadyOut > 0) {
-    for (const item of items) {
-      for (const statement of stockStatements({
-        productId: item.product_id,
-        delta: item.quantity,
-        reason: "Estorno de cancelamento",
-        orderId,
-        userId: user.id,
-      })) {
-        statements.push(db.prepare(statement.sql).bind(...statement.params));
-      }
-    }
-  }
-
-  statements.push(
-    db
-      .prepare("UPDATE orders SET status = ?, updated_at = datetime('now') WHERE id = ?")
-      .bind(target, orderId),
-  );
-
-  try {
-    await db.batch(statements);
-  } catch {
-    redirect(stockErrorPath);
+  if (!result.ok) {
+    if (result.reason === "not_found") redirect("/pedidos");
+    if (result.reason === "stock") redirect(pathFor({ erro: "estoque" }));
+    // Transição fora do fluxo (ex.: cancelar pedido entregue) ou outra pessoa mudou
+    // o pedido no mesmo instante: nada foi aplicado ao estoque.
+    redirect(pathFor({ erro: "conflito" }));
   }
 
   revalidatePath("/pedidos");
   revalidatePath(`/pedidos/${orderId}`);
   revalidatePath("/catalogo");
   revalidatePath("/relatorios");
-  redirect(stayOnList ? `/pedidos?ok=status&pedido=${orderId}` : `/pedidos/${orderId}`);
+  redirect(stayOnList ? pathFor({ ok: "status" }) : `/pedidos/${orderId}`);
 }

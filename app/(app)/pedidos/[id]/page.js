@@ -8,8 +8,15 @@ import { brl, formatDate, formatDateTime, orderNumber } from "@/lib/format";
 import { photoUrl } from "@/lib/photo";
 import { nextStatus, STATUS } from "@/lib/status";
 import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
+import ConfirmButton from "../../usuarios/confirm-button";
 import CopyLink from "../../usuarios/copy-link";
-import { changeStatus, createShareLink, duplicateOrder } from "../actions";
+import {
+  changeStatus,
+  createShareLink,
+  duplicateOrder,
+  regenerateShareLink,
+  revokeShareLink,
+} from "../actions";
 
 export const metadata = { title: "Pedido — Gumô Flow" };
 
@@ -157,6 +164,25 @@ export default async function OrderPage({ params, searchParams }) {
         </p>
       )}
 
+      {erro === "conflito" && (
+        <p className="alert">
+          Este pedido mudou de situação enquanto você enviava a ação (ou a mudança não é permitida
+          nesta etapa). Nada foi alterado no estoque. Confira a situação atual abaixo.
+        </p>
+      )}
+
+      {ok === "link-novo" && (
+        <p className="ok">
+          Novo link gerado. O endereço anterior não funciona mais — envie este ao cliente.
+        </p>
+      )}
+
+      {ok === "link-revogado" && (
+        <p className="ok">
+          Link revogado. Quem tinha o endereço não consegue mais ver, baixar nem aprovar o pedido.
+        </p>
+      )}
+
       {ok === "link" && (
         <p className="ok">
           Link criado. O cliente acessa o pedido, baixa o PDF, aprova e paga via Pix sem login.
@@ -298,6 +324,24 @@ export default async function OrderPage({ params, searchParams }) {
                 Quem tem o link vê os itens, baixa o PDF, aprova o orçamento e paga via Pix sem
                 login.
               </p>
+              <div className="gf-share-manage">
+                <ConfirmButton
+                  action={regenerateShareLink}
+                  fields={{ id: order.id }}
+                  label="Gerar novo link"
+                  pendingLabel="Gerando…"
+                  className="btn btn-sm btn-block"
+                  message="Gerar um novo link? O endereço atual para de funcionar e precisa ser reenviado ao cliente."
+                />
+                <ConfirmButton
+                  action={revokeShareLink}
+                  fields={{ id: order.id }}
+                  label="Revogar link"
+                  pendingLabel="Revogando…"
+                  className="btn btn-sm btn-block btn-danger-ghost"
+                  message="Revogar o link público? Quem tem o endereço deixa de ver, baixar o PDF e aprovar este pedido."
+                />
+              </div>
             </div>
           ) : (
             <div className="stack">
