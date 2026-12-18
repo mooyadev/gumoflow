@@ -4,6 +4,21 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.8.0] — Onboarding híbrido: boas-vindas, Spotlight e Primeiros passos
+
+### Adicionado
+- **Boas-vindas em 1 tela (1º acesso):** abre sozinho só no painel (`/pedidos`) quando não há flag salva para o par usuário + empresa **e** ainda há passos pendentes — contas já populadas não são interrompidas. Portal em `#gf-app-root` (fora da topbar com `backdrop-filter`), foco no botão primário, trap de `Tab`, fechamento por `Esc`, clique fora ou `×`. Botões **"Fazer tour rápido (30s)"** e **"Ir direto ao painel"**. Símbolo 04A com os 4 paths exatos e peça em L `#2563EB`.
+- **Spotlight guiado (`app/(app)/flow-onboarding.js`), sem biblioteca externa:** 4 passos reais (Catálogo, Clientes, Novo pedido/orçamento, Gumô IA) apontados por `data-tour` na sidebar, barra inferior, cabeçalho do painel e topbar. Desktop (≥ 1024px): anel `#2563EB`, posição por `getBoundingClientRect()` com collision clamping (`placeSpotlightCard`), `scrollIntoView({ block: "nearest" })` e reposicionamento em `resize`/`scroll`. Abaixo de 1024px: nunca aponta para a sidebar fechada; destaca alvos visíveis (barra inferior, topbar, cabeçalho) e mostra o passo como bottom-sheet acima da barra inferior, ou centralizado sem alvo. "Passo X de 4", Voltar, Próximo, Pular, `Esc` e setas.
+- **Checklist vivo "Primeiros passos" (`app/(app)/first-steps.js`)** no topo do painel: nome da empresa (≠ vazio/"Minha empresa"), 1º produto, 1º cliente e 1º orçamento, detectados pelos dados reais do D1 (`lib/onboarding-data.js`, uma consulta `COUNT` por `company_id`, cacheada por requisição). Barra de progresso, contador `X/4`, "Ocultar", banner de conclusão com "Fechar guia", grade 2×2 no desktop e 1 coluna no celular, alvos de toque ≥ 40px e contraste AA em Claro e Escuro.
+- **"Rever guia inicial"** no popover do perfil (sidebar e avatar mobile): reabre o boas-vindas/Spotlight e restaura o checklist.
+- Lógica pura em `lib/onboarding.js` e testes em `tests/onboarding.test.mjs` (conclusão dos 4 passos, persistência isolada por usuário + empresa, storage indisponível, clamping nos viewports 1366×768 e 1920×1080).
+
+### Alterado
+- Persistência só no `localStorage` (`gf:onboarding:v1:<userId>:<companyId>:welcome|checklist`): sem migração D1 e sem mudança em `wrangler.jsonc`. Ver ADR-012.
+- Versão sincronizada para `1.8.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+
+---
+
 ## [1.7.0] — Login com Microsoft (Entra ID / Outlook / Microsoft 365)
 
 ### Adicionado

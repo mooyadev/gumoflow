@@ -2,11 +2,14 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
+import { computeOnboardingSteps } from "@/lib/onboarding";
+import { getOnboardingCounts } from "@/lib/onboarding-data";
 import { all } from "@/lib/db";
 import { formatDate, orderNumber } from "@/lib/format";
 import { nextStatus, STATUS } from "@/lib/status";
 import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
 import { OrdersClient } from "./orders-client";
+import { FirstStepsChecklist } from "../first-steps";
 
 export const metadata = { title: "Pedidos — Gumô Flow" };
 
@@ -43,6 +46,9 @@ export default async function OrdersPage({ searchParams }) {
       ORDER BY o.created_at DESC, o.id DESC`,
     [company.id],
   );
+
+  const counts = await getOnboardingCounts(company.id);
+  const onboardingSteps = computeOnboardingSteps({ companyName: company.name, ...counts });
 
   const nowMs = Date.now();
   const orders = rawRows.map((row) => {
@@ -91,10 +97,12 @@ export default async function OrdersPage({ searchParams }) {
             Orçamentos e pedidos de {company.name || "sua empresa"}, do mais novo para o mais antigo.
           </p>
         </div>
-        <Link href="/pedidos/novo" className="btn btn-primary gf-head-cta" aria-label="Novo orçamento">
+        <Link href="/pedidos/novo" className="btn btn-primary gf-head-cta" aria-label="Novo orçamento" data-tour="novo-pedido">
           <span>+ Novo<span className="gf-label-long"> orçamento</span></span>
         </Link>
       </div>
+
+      <FirstStepsChecklist userId={user.id} companyId={company.id} steps={onboardingSteps} />
 
       {params?.erro === "estoque" && (
         <p className="alert">

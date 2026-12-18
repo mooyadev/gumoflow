@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/login/actions";
 import { ACCOUNT_PROFILE_HREF } from "@/lib/account-sections";
+import { reopenOnboarding } from "./flow-onboarding";
 
 function LogoutIcon() {
   return (
@@ -140,6 +141,21 @@ export function UserMenu({ initials, name, email = "", showUsers = false, varian
               Usuários
             </Link>
           )}
+          <button
+            type="button"
+            className="gf-user-menu-item"
+            role="menuitem"
+            onClick={() => {
+              close();
+              reopenOnboarding();
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5" />
+            </svg>
+            Rever guia inicial
+          </button>
           <div className="gf-user-menu-sep" role="separator" />
           <form action={logout}>
             <button type="submit" className="gf-user-menu-item is-danger" role="menuitem">
