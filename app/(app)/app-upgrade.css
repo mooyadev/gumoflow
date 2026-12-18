@@ -3309,3 +3309,374 @@ body:has(.gf-app-v2[data-theme="dark"]) {
 }
 
 
+
+/* =========================================================================
+   POLIMENTO MOBILE-FIRST v1.6.2 (paridade visual Gumô Bid)
+   Regras restritas a max-width — o layout desktop permanece intacto.
+   ========================================================================= */
+
+/* Rótulos longos só aparecem fora do mobile ("+ Novo" vs "+ Novo orçamento"). */
+.gf-label-long {
+  display: inline;
+}
+
+/* Menu do avatar (topbar mobile) */
+.gf-user-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.gf-user-menu-trigger {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.gf-user-menu-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.gf-user-menu-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 40;
+  min-width: 212px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 18px 40px rgba(9, 9, 15, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gf-user-menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.gf-user-menu-head strong {
+  font-size: 0.86rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gf-user-menu-head small {
+  font-size: 0.74rem;
+  color: var(--text-faint);
+}
+
+.gf-user-menu-panel form {
+  margin: 0;
+}
+
+.gf-user-menu-item {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.gf-user-menu-item:hover,
+.gf-user-menu-item:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.gf-user-menu-item.is-danger {
+  color: var(--danger, #DC2626);
+}
+
+.gf-logout-label {
+  display: none;
+}
+
+/* ---------- Topbar mobile limpa: ☰ + marca | IA quadrado + avatar ---------- */
+@media (max-width: 960px) {
+  .gf-app-v2 .topbar.gf-global-topbar .topbar-inner {
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .gf-app-v2 .gf-topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .gf-app-v2 .gf-topbar-left .brand {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .gf-app-v2 .topbar-user {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .gf-app-v2 .gf-ia-trigger {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 11px;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .gf-app-v2 .gf-ia-trigger .gf-ia-trigger-label {
+    display: none;
+  }
+
+  .gf-app-v2 .gf-topbar-mobile-user {
+    gap: 0;
+  }
+
+  .gf-app-v2 .gf-topbar-mobile-user .avatar {
+    width: 38px;
+    height: 38px;
+    font-size: 0.8rem;
+  }
+
+  /* "Sair" visível e rotulado dentro do menu lateral (☰) */
+  .gf-app-v2 .gf-logout-icon {
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+    border-color: var(--border);
+    gap: 6px;
+  }
+
+  .gf-app-v2 .gf-logout-label {
+    display: inline;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  /* Espaço para a barra inferior fixa (pb-24 + safe area) */
+  .gf-app-v2 .shell {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- Cabeçalho compacto, filtros e busca (< 768px) ---------- */
+@media (max-width: 767px) {
+  .gf-label-long {
+    display: none;
+  }
+
+  /* Título + botão principal na mesma linha; subtítulo em 1 linha curta */
+  .gf-app-v2 .page-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title action"
+      "sub sub";
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+    margin-bottom: 14px;
+  }
+
+  .gf-app-v2 .page-head > div:first-child {
+    display: contents;
+  }
+
+  .gf-app-v2 .page-head h1 {
+    grid-area: title;
+    margin: 0;
+    font-size: 1.45rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .gf-app-v2 .page-head > div:first-child > .muted {
+    grid-area: sub;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .gf-app-v2 .page-head > .btn,
+  .gf-app-v2 .page-head > .gf-head-actions {
+    grid-area: action;
+    width: auto;
+    justify-self: end;
+  }
+
+  .gf-app-v2 .page-head .gf-head-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .gf-app-v2 .page-head .btn {
+    width: auto;
+    height: 38px;
+    padding: 0 14px;
+    font-size: 0.88rem;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  /* Filtros: pills individuais, rolagem suave e fade na borda direita */
+  .gf-app-v2 .gf-toolbar {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .gf-app-v2 .gf-filter-track {
+    gap: 8px;
+    padding: 2px 28px 2px 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    scroll-behavior: smooth;
+    scroll-padding-inline: 0 28px;
+    overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+
+  .gf-app-v2 .gf-filter-track .gf-pill {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .gf-app-v2 .gf-filter-track .gf-pill.is-active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    box-shadow: none;
+  }
+
+  .gf-app-v2 .gf-filter-track .gf-pill.is-active .gf-pill-count {
+    background: var(--surface);
+  }
+
+  /* Busca + botão cabem na largura sem estourar a tela */
+  .gf-app-v2 .gf-search-form {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .gf-app-v2 .gf-search-form .gf-search-wrap {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .gf-app-v2 .gf-search-form .btn {
+    flex: 0 0 auto;
+    width: auto;
+  }
+}
+
+/* ---------- KPIs compactos em faixa horizontal (< 640px) ---------- */
+@media (max-width: 639px) {
+  .gf-app-v2 .gf-kpi-grid,
+  .gf-app-v2 .gf-kpi-grid-4 {
+    display: flex;
+    gap: 10px;
+    margin: 0 -16px 14px;
+    padding: 2px 16px 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .gf-app-v2 .gf-kpi-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .gf-app-v2 .gf-kpi-grid > .gf-kpi-card {
+    flex: 0 0 auto;
+    min-width: 168px;
+    max-width: 220px;
+    min-height: 78px;
+    padding: 10px 12px;
+    gap: 3px;
+    border-radius: 13px;
+    scroll-snap-align: start;
+  }
+
+  .gf-app-v2 .gf-kpi-grid .gf-kpi-label {
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  .gf-app-v2 .gf-kpi-grid .gf-kpi-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+
+  .gf-app-v2 .gf-kpi-grid .gf-kpi-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .gf-app-v2 .gf-kpi-grid .gf-kpi-value {
+    font-size: 1.22rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .gf-app-v2 .gf-kpi-grid .gf-kpi-currency {
+    font-size: 0.78rem;
+  }
+
+  .gf-app-v2 .gf-kpi-grid .gf-kpi-meta {
+    font-size: 0.7rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Botões longos (ex.: convite por e-mail) quebram linha em vez de encostar na borda */
+@media (max-width: 767px) {
+  .gf-app-v2 .card .btn-sm {
+    max-width: 100%;
+    height: auto;
+    min-height: 38px;
+    white-space: normal;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+}

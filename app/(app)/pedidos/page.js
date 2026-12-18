@@ -91,8 +91,8 @@ export default async function OrdersPage({ searchParams }) {
             Orçamentos e pedidos de {company.name || "sua empresa"}, do mais novo para o mais antigo.
           </p>
         </div>
-        <Link href="/pedidos/novo" className="btn btn-primary">
-          + Novo orçamento
+        <Link href="/pedidos/novo" className="btn btn-primary gf-head-cta" aria-label="Novo orçamento">
+          <span>+ Novo<span className="gf-label-long"> orçamento</span></span>
         </Link>
       </div>
 
