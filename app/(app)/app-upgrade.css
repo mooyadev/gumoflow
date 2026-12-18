@@ -3489,8 +3489,80 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     display: none;
   }
 
-  /* Título + botão principal na mesma linha; subtítulo em 1 linha curta */
+  /* Cabeçalho padrão das subpáginas (ex.: /pedidos/[id], /conta, /importar):
+     bloco empilhado — voltar → título + selo → metadados → ações em grade. */
+  .gf-app-v2 .back {
+    margin-bottom: 8px;
+  }
+
   .gf-app-v2 .page-head {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .gf-app-v2 .page-head > div:first-child {
+    min-width: 0;
+  }
+
+  .gf-app-v2 .page-head h1 {
+    margin: 0;
+    font-size: 1.45rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .gf-app-v2 .page-head .title-row {
+    gap: 8px;
+    row-gap: 6px;
+  }
+
+  .gf-app-v2 .page-head .title-row .badge {
+    flex: 0 0 auto;
+  }
+
+  .gf-app-v2 .page-head > div:first-child > .muted {
+    margin-top: 4px;
+    font-size: 0.84rem;
+    line-height: 1.45;
+  }
+
+  /* Várias ações: grade flex com espaçamento uniforme. A ação principal ocupa a
+     linha inteira; as demais ficam em 2 colunas e a última sobra estica. */
+  .gf-app-v2 .page-head > .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .gf-app-v2 .page-head > .actions > * {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    display: flex;
+  }
+
+  .gf-app-v2 .page-head > .actions > .btn-primary {
+    flex-basis: 100%;
+  }
+
+  .gf-app-v2 .page-head > .actions .btn {
+    width: 100%;
+    height: auto;
+    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 0.88rem;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+  }
+
+  /* Listas com 1 ação simples (Pedidos, Catálogo, Clientes, Relatórios, Usuários):
+     título + botão na mesma linha e subtítulo em 1 linha curta. */
+  .gf-app-v2 .page-head.gf-page-head-compact {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -3502,23 +3574,21 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     margin-bottom: 14px;
   }
 
-  .gf-app-v2 .page-head > div:first-child {
+  .gf-app-v2 .page-head.gf-page-head-compact > div:first-child {
     display: contents;
   }
 
-  .gf-app-v2 .page-head h1 {
+  .gf-app-v2 .page-head.gf-page-head-compact h1 {
     grid-area: title;
-    margin: 0;
-    font-size: 1.45rem;
-    line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
   }
 
-  .gf-app-v2 .page-head > div:first-child > .muted {
+  .gf-app-v2 .page-head.gf-page-head-compact > div:first-child > .muted {
     grid-area: sub;
+    margin-top: 0;
     font-size: 0.8rem;
     line-height: 1.35;
     white-space: nowrap;
@@ -3527,25 +3597,30 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     min-width: 0;
   }
 
-  .gf-app-v2 .page-head > .btn,
-  .gf-app-v2 .page-head > .gf-head-actions {
+  .gf-app-v2 .page-head.gf-page-head-compact > .btn,
+  .gf-app-v2 .page-head.gf-page-head-compact > .gf-head-actions {
     grid-area: action;
     width: auto;
     justify-self: end;
   }
 
-  .gf-app-v2 .page-head .gf-head-actions {
+  .gf-app-v2 .page-head.gf-page-head-compact .gf-head-actions {
     flex-wrap: nowrap;
     gap: 8px;
   }
 
-  .gf-app-v2 .page-head .btn {
+  .gf-app-v2 .page-head.gf-page-head-compact .btn {
     width: auto;
     height: 38px;
     padding: 0 14px;
     font-size: 0.88rem;
     white-space: nowrap;
     flex: 0 0 auto;
+  }
+
+  /* "+ Novo produto" / "+ Novo cliente" sem quebrar em duas linhas */
+  .gf-app-v2 .gf-create-title {
+    white-space: nowrap;
   }
 
   /* Filtros: pills individuais, rolagem suave e fade na borda direita */

@@ -84,7 +84,7 @@ export default async function OrdersPage({ searchParams }) {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head gf-page-head-compact">
         <div>
           <h1>Pedidos</h1>
           <p className="muted">

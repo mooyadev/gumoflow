@@ -4,6 +4,18 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.6.4] — Auditoria visual mobile completa + cabeçalho de subpáginas
+
+### Corrigido
+- **`/pedidos/[id]` no celular:** a regra mobile de `.page-head` da v1.6.2 aplicava "título + botão na mesma linha" a todos os cabeçalhos. Com várias ações, o título `Pedido #0001` ficava com largura 0 (sumia) e o selo de status ficava embaixo dos botões `WhatsApp` e `PDF do pedido`. Agora o layout compacto vale só para cabeçalhos marcados com `.gf-page-head-compact` (Pedidos, Catálogo, Clientes, Relatórios, Usuários). Os demais empilham em bloco limpo: voltar → título + selo → metadados → ações em grade (ação principal em largura total, demais em 2 colunas com espaçamento uniforme).
+- Subtítulos informativos de `/conta`, `/importar` e `/pedidos/[id]/editar` voltaram a aparecer inteiros no celular (eram cortados em 1 linha pela mesma regra).
+- "+ Novo produto" / "+ Novo cliente" não quebram mais em duas linhas no cabeçalho do formulário recolhível.
+
+### Alterado
+- Versão sincronizada para `1.6.4` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+
+---
+
 ## [1.6.3] — Gumô IA em tela cheia no mobile
 
 ### Corrigido

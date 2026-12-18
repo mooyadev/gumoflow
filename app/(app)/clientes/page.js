@@ -83,7 +83,7 @@ export default async function ClientsPage({ searchParams }) {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head gf-page-head-compact">
         <div>
           <h1>Clientes</h1>
           <p className="muted">

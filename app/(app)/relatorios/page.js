@@ -84,7 +84,7 @@ export default async function ReportsPage({ searchParams }) {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head gf-page-head-compact">
         <div>
           <h1>Relatórios</h1>
           <p className="muted">Vendas de {company.name || "sua empresa"} por período.</p>
