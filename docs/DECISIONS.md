@@ -66,3 +66,11 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
 - **Decisão:** (1) o seed só cria o admin com `SEED_PASSWORD` explícito e não semeia dados demo em produção sem `SEED_DEMO_DATA=1`; (2) links enviados por e-mail usam exclusivamente `env.APP_ORIGIN` (https) ou `https://flow.gumovibetech.com.br`, nunca cabeçalhos do cliente — o Google OAuth segue com a origem da própria requisição; (3) convite para e-mail existente nunca gera token, nunca reativa e nunca devolve `inviteUrl`; apenas o dono da plataforma vincula conta existente a outra empresa.
 - **Consequências:** Bancos novos sem `SEED_PASSWORD` nascem sem conta inicial (o owner existente no D1 de produção não é afetado). Ambientes de homologação precisam definir `APP_ORIGIN` para que os links apontem para o próprio domínio. Usuários existentes trocam a senha apenas por "Esqueci minha senha".
 
+---
+
+## ADR-008 — Breakpoints mobile-first e paridade visual com o Gumô Bid
+
+- **Contexto:** Em `390×844` o login cortava o botão **Entrar** na borda inferior, a topbar acumulava marca, "Gumô IA", logo, avatar e "Sair", e os KPIs empilhados empurravam a lista de pedidos para fora da primeira dobra. O Gumô Bid já resolve essas telas com cabeçalho de marca compacto e topbar enxuta.
+- **Decisão:** (1) mobile do login e das páginas é `< 768px` — o split 50/50 do login passa de `620px` para `768px`; (2) KPIs viram faixa horizontal `< 640px`; (3) a topbar mobile tem só `☰` + marca e IA (ícone) + avatar, e "Sair" vai para o menu do avatar e o rodapé do menu lateral; (4) todas as mudanças são regras `max-width`, sem alterar o desktop, e o texto curto dos botões usa `.gf-label-long` (com `aria-label` completo).
+- **Consequências:** Janelas entre 620px e 767px passam a ver o login empilhado em vez do split. Leitores de tela continuam ouvindo "Novo orçamento"/"Importar planilha".
+

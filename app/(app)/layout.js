@@ -14,6 +14,7 @@ import {
 } from "./mobile-drawer";
 import { NavLinks } from "./nav";
 import { SidebarNav } from "./sidebar-nav";
+import { UserMenu } from "./user-menu";
 import { GumoIADrawer } from "@/components/gumo-ia-drawer";
 import "./app-upgrade.css";
 
@@ -201,6 +202,7 @@ export default async function AppLayout({ children }) {
                   <polyline points="16 17 21 12 16 7" />
                   <line x1="21" y1="12" x2="9" y2="12" />
                 </svg>
+                <span className="gf-logout-label">Sair</span>
               </button>
             </form>
           </div>
@@ -227,19 +229,7 @@ export default async function AppLayout({ children }) {
             <div className="topbar-user">
               <GumoIADrawer companyName={company?.name || "Minha empresa"} />
               <div className="gf-topbar-mobile-user">
-                {logoUrl && (
-                  <Link href="/conta" className="company-mark" title={company?.name || "Empresa"}>
-                    <img src={logoUrl} alt="" className="company-logo" width={26} height={26} />
-                  </Link>
-                )}
-                <Link href="/conta" className="avatar" title={`${user.name} — Conta`}>
-                  {initials(user.name)}
-                </Link>
-                <form action={logout}>
-                  <button type="submit" className="btn btn-ghost btn-sm">
-                    Sair
-                  </button>
-                </form>
+                <UserMenu initials={initials(user.name)} name={user.name} />
               </div>
             </div>
           </div>

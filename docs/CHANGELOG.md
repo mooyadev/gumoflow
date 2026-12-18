@@ -4,6 +4,23 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.6.2] — Polimento mobile-first (paridade visual Gumô Bid)
+
+### Alterado
+- **Login mobile (< 768px):** o palco escuro vira um cabeçalho de marca compacto (184px) com o símbolo 04A + `Gumô Flow`, etiqueta `GESTÃO COMERCIAL E IA` e frase de valor em 2 linhas (`Mais clareza. Pedidos e clientes sob controle.`). Espaçamento do formulário recalibrado: em `390×844` o botão **Entrar** termina em `y≈624` (antes `770`, rente à dobra). Campos com fonte de 16px para evitar o zoom automático do iOS. O split 50/50 passa a valer a partir de `768px` (antes `620px`); o desktop segue idêntico. Vale também para `/esqueci-senha`, `/redefinir-senha` e as telas de status, que usam o mesmo palco.
+- **Topbar mobile limpa:** apenas `☰` + marca à esquerda e, à direita, o botão quadrado só com o ícone `GumoIaMark` (38×38) + avatar, com 12px de respiro. O botão `Sair` solto e o logo da empresa saíram da topbar; "Sair" agora fica no menu do avatar (`app/(app)/user-menu.js`, com "Conta e senha" e "Sair da conta") e, rotulado, no rodapé do menu lateral.
+- **Cabeçalho das páginas (< 768px):** título e botão principal na mesma linha (`+ Novo`, `Importar`, `Exportar CSV`), subtítulo reduzido a 1 linha com reticências.
+- **KPIs (< 640px):** faixa horizontal deslizável com snap (cards de 168px de largura mínima e ~88px de altura, valores em `tabular-nums`); os primeiros pedidos aparecem na primeira dobra.
+- **Filtros de status (< 768px):** pills individuais com borda própria, rolagem horizontal suave sem scrollbar e fade na borda direita — sem o contêiner fechado que cortava "Separação".
+- Padding inferior da área de conteúdo considera a safe area do iPhone, para nenhum item ficar atrás da barra inferior.
+- Versão sincronizada para `1.6.2` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+
+### Corrigido
+- O botão **Buscar** de Catálogo e Clientes estourava a largura da tela no celular (ficava oculto entre 382px e 462px pelo `overflow-x: clip`).
+- O rótulo "Gumô IA" vazava do botão da topbar no celular (a regra de `.gf-ia-wordmark` sobrescrevia o `display: none`).
+
+---
+
 ## [1.6.1] — Correções de segurança pré-piloto (P0)
 
 ### Segurança

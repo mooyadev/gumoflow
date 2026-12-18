@@ -91,8 +91,8 @@ export default async function ClientsPage({ searchParams }) {
           </p>
         </div>
         <div className="gf-head-actions">
-          <Link href="/importar?tipo=clientes" className="btn">
-            Importar planilha
+          <Link href="/importar?tipo=clientes" className="btn" aria-label="Importar planilha">
+            <span>Importar<span className="gf-label-long"> planilha</span></span>
           </Link>
         </div>
       </div>

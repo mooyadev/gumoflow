@@ -85,8 +85,8 @@ export default async function CatalogPage({ searchParams }) {
         </div>
         <div className="gf-head-actions">
           {canEdit && (
-            <Link href="/importar?tipo=produtos" className="btn">
-              Importar planilha
+            <Link href="/importar?tipo=produtos" className="btn" aria-label="Importar planilha">
+              <span>Importar<span className="gf-label-long"> planilha</span></span>
             </Link>
           )}
         </div>

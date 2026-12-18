@@ -283,6 +283,15 @@ export function FlowKineticStage() {
           </svg>
         </div>
 
+        {/* Cabeçalho de marca compacto — visível só no mobile (< 768px) */}
+        <div className="stage-mobile-copy">
+          <p className="stage-mobile-kicker">Gestão comercial e IA</p>
+          <p className="stage-mobile-headline">
+            Mais clareza.<br />
+            <span>Pedidos e clientes sob controle.</span>
+          </p>
+        </div>
+
         <div className="stage-bottom-copy">
           <div className="slogan-block">
             <p className="slogan-kicker">Gestão comercial em fluxo</p>
