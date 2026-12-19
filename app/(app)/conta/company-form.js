@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { removeCompanyLogo, saveCompany, saveCompanyLogo } from "./actions";
+import { CnpjLookupField } from "../cnpj-lookup-field";
 
 const MAX_SIDE = 600;
 
@@ -24,7 +25,7 @@ async function shrink(file) {
   return new File([blob], "logo.png", { type: "image/png" });
 }
 
-export default function CompanyForm({ id, name, hasLogo, version }) {
+export default function CompanyForm({ id, name, cnpj = "", hasLogo, version }) {
   const router = useRouter();
   const inputRef = useRef(null);
   const [pending, startTransition] = useTransition();
@@ -88,6 +89,16 @@ export default function CompanyForm({ id, name, hasLogo, version }) {
 
       <form action={saveCompany} className="stack">
         <input type="hidden" name="id" value={id} />
+        <div className="field">
+          <label htmlFor={`empresa-${id}-cnpj`}>CNPJ (opcional)</label>
+          <CnpjLookupField
+            id={`empresa-${id}-cnpj`}
+            name="cnpj"
+            defaultValue={cnpj}
+            fieldLabels={{ name: "Nome da empresa" }}
+            buildFields={(data) => ({ name: (data.nome_fantasia || data.razao_social).slice(0, 80) })}
+          />
+        </div>
         <label className="field">
           <span>Nome da empresa</span>
           <input name="name" defaultValue={name} placeholder="Nome que aparece no painel" maxLength={80} />

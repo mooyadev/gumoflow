@@ -4791,3 +4791,174 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     max-width: none;
   }
 }
+
+/* ============================================================================
+   v1.10.0 — Autopreenchimento por CNPJ (app/(app)/cnpj-lookup-field.js)
+   ============================================================================ */
+.gf-app-v2 .cnpj-lookup {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gf-app-v2 .cnpj-lookup-row {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gf-app-v2 .cnpj-lookup-row .cnpj-lookup-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gf-app-v2 .cnpj-lookup-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gf-app-v2 .cnpj-lookup-btn:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.gf-app-v2 .cnpj-lookup-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.gf-app-v2 .cnpj-spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  animation: gf-cnpj-spin 0.8s linear infinite;
+}
+
+@keyframes gf-cnpj-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-app-v2 .cnpj-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+.gf-app-v2 .cnpj-lookup-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.gf-app-v2 .cnpj-lookup-note.is-unavailable,
+.gf-app-v2 .cnpj-lookup-note.is-not_found {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.gf-app-v2 .cnpj-lookup-note.is-invalid {
+  color: var(--danger);
+}
+
+.gf-app-v2 .cnpj-lookup-text small {
+  color: var(--text-faint);
+  font-weight: 500;
+}
+
+.gf-app-v2 .cnpj-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.gf-app-v2 .cnpj-badge--ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: var(--ok-border);
+}
+
+.gf-app-v2 .cnpj-badge--warn {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-color: var(--warn-border);
+}
+
+.gf-app-v2 .cnpj-badge--danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+}
+
+.gf-app-v2 .cnpj-badge--neutral {
+  color: var(--text-muted);
+  background: var(--surface-muted);
+}
+
+.gf-app-v2 .cnpj-lookup-warning {
+  flex-basis: 100%;
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.gf-app-v2 .cnpj-lookup-conflicts {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.gf-app-v2 .cnpj-lookup-apply {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+@media (max-width: 420px) {
+  .gf-app-v2 .cnpj-lookup-btn span:last-child {
+    font-size: 12px;
+  }
+  .gf-app-v2 .cnpj-lookup-btn {
+    padding: 0 10px;
+  }
+}

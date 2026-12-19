@@ -4,6 +4,23 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.10.0] — Autopreenchimento de dados empresariais por CNPJ
+
+### Adicionado
+- **`GET /api/cnpj/[cnpj]` (autenticado):** consulta sempre pelo backend (nunca direto do navegador, sem CORS nem abuso). Valida os 14 dígitos e os dígitos verificadores antes de qualquer chamada externa (400 em pt-BR se inválido).
+  - Cascata de 3 provedores gratuitos com timeout de 4 s cada: BrasilAPI → Minha Receita → CNPJ.ws. Só avança em erro de rede, timeout, 429, 5xx ou resposta ilegível; um 404 real (CNPJ inexistente) encerra com 404; todos falhando → 503 amigável.
+  - Cache de 24 h dos CNPJs encontrados (Cache API da Cloudflare + memória do isolate) e `Cache-Control: private, max-age=86400`.
+  - Resposta normalizada igual nos 3 provedores: `cnpj`, `razao_social`, `nome_fantasia`, `situacao_cadastral`, `email`, `telefone`, `cep`, `logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `uf`, `cnae_principal`, `source` (`lib/cnpj-lookup.js`, `lib/cnpj-format.js`).
+- **Campo de CNPJ com busca (`app/(app)/cnpj-lookup-field.js`):** máscara automática, botão "Buscar CNPJ", busca automática com debounce ao completar 14 dígitos válidos, spinner discreto, selo da situação cadastral (verde `ATIVA`, amarelo `SUSPENSA`/`INAPTA`, vermelho `BAIXADA`/`NULA`). Preenche só os campos vazios; o que já foi digitado só muda pela ação "Atualizar com os dados da Receita". Falha ou indisponibilidade mostra aviso suave e deixa tudo liberado para preenchimento manual.
+  - **`/clientes`** (novo e editar): campo CPF/CNPJ com máscara de CPF até 11 dígitos; a busca só dispara com CNPJ de 14 dígitos (nunca para CPF) e preenche nome, telefone e endereço vazios.
+  - **`/conta` → Empresa em uso:** novo campo CNPJ (opcional) que sugere o nome da empresa e é gravado em `companies.cnpj` (coluna já existente desde a v1.9.0, sem migração). O mesmo CNPJ não pode ficar em duas empresas ativas (o provisionamento pelo Núcleo localiza a empresa pelo CNPJ).
+- Testes em `tests/cnpj.test.mjs` (dígitos verificadores, normalização dos 3 provedores, cascata com mock de `fetch`, cache e mesclagem).
+
+### Alterado
+- Versão sincronizada para `1.10.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+
+---
+
 ## [1.9.0] — Onda 1: estoque à prova de concorrência, link público revogável e provisionamento 1-clique
 
 ### Corrigido

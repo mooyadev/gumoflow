@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { getSessionSecret, requireUser, SESSION_COOKIE } from "@/lib/auth";
 import { extractSessionToken, hashSessionToken } from "@/lib/auth-session-core";
 import { canAccessCompany, COMPANY_COOKIE, getActiveCompany } from "@/lib/company";
+import { cleanCnpj, isValidCnpj } from "@/lib/cnpj-format";
 import { get, run } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { normalizePixKey } from "@/lib/pix";
@@ -90,7 +91,25 @@ export async function saveCompany(formData) {
   if (!(await ownCompany(user.id, id))) redirect("/conta?secao=empresa&erro=empresa");
   if (!(await canManageCompany(user.id, id))) redirect("/conta?secao=empresa&erro=dono");
 
-  await run("UPDATE companies SET name = ?, updated_at = datetime('now') WHERE id = ?", [name, id]);
+  // CNPJ opcional, gravado só com dígitos (o mesmo formato do provisionamento pelo Núcleo).
+  const rawCnpj = String(formData.get("cnpj") ?? "").trim();
+  const cnpj = rawCnpj ? cleanCnpj(rawCnpj) : "";
+  if (rawCnpj && !isValidCnpj(rawCnpj)) redirect("/conta?secao=empresa&erro=cnpj");
+  if (cnpj) {
+    // O provisionamento acha a empresa pelo CNPJ: o mesmo CNPJ em duas empresas
+    // poderia ligar um novo dono à empresa errada.
+    const taken = await get(
+      "SELECT id FROM companies WHERE cnpj = ? AND id <> ? AND archived_at IS NULL LIMIT 1",
+      [cnpj, id],
+    );
+    if (taken) redirect("/conta?secao=empresa&erro=cnpj-em-uso");
+  }
+
+  await run("UPDATE companies SET name = ?, cnpj = ?, updated_at = datetime('now') WHERE id = ?", [
+    name,
+    cnpj || null,
+    id,
+  ]);
 
   revalidatePath("/conta");
   redirect("/conta?secao=empresa&ok=empresa");
