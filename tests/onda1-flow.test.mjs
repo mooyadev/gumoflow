@@ -850,25 +850,41 @@ test("provision-tenant: cria empresa + dono sem senha, envia convite e é idempo
   assert.equal(again.body.alreadyExisted, true);
   assert.equal(again.body.companyId, created.body.companyId);
   assert.equal(again.body.inviteEmailSent, false);
-  assert.equal(again.body.inviteSkippedReason, "pending_invite");
+  // v1.11.0: provisionamento repetido nunca manda e-mail.
+  assert.equal(again.body.inviteSkippedReason, "already_provisioned");
   assert.equal(resend.calls.length, 1);
   assert.equal(Number(one(db, "SELECT COUNT(*) AS n FROM companies").n), 1);
   assert.equal(Number(one(db, "SELECT COUNT(*) AS n FROM users").n), 1);
 });
 
-test("provision-tenant: login existente com senha não é alterado e não recebe convite", async () => {
+test("provision-tenant: login existente com senha não é alterado; mesmo nome é idempotente e nome novo cria outra empresa", async () => {
   const db = await freshDb();
   const seed = await seedCompany(db, { email: "dono@loja.com.br" });
   const resend = fakeResend();
-  const result = await handleProvisionTenant(
+
+  // Mesmo e-mail + mesmo nome (sem CNPJ): a empresa existente, sem e-mail.
+  const same = await handleProvisionTenant(
+    provisionRequest({ tenantName: "  loja   TESTE ", ownerEmail: "DONO@loja.com.br" }),
+    { db, env: ENV, fetchImpl: resend.fetchImpl },
+  );
+  assert.equal(same.status, 200);
+  assert.equal(same.body.companyId, seed.companyId);
+  assert.equal(same.body.tenantName, "Loja Teste");
+  assert.equal(same.body.inviteSkippedReason, "already_provisioned");
+  assert.equal(resend.calls.length, 0);
+
+  // v1.11.0: nome diferente cria outra empresa no mesmo login (antes devolvia a 1ª).
+  const other = await handleProvisionTenant(
     provisionRequest({ tenantName: "Outro Nome", ownerEmail: "DONO@loja.com.br" }),
     { db, env: ENV, fetchImpl: resend.fetchImpl },
   );
-  assert.equal(result.status, 200);
-  assert.equal(result.body.companyId, seed.companyId);
-  assert.equal(result.body.tenantName, "Loja Teste");
-  assert.equal(result.body.inviteSkippedReason, "has_password");
-  assert.equal(resend.calls.length, 0);
+  assert.equal(other.status, 201);
+  assert.notEqual(other.body.companyId, seed.companyId);
+  assert.equal(other.body.ownerExisted, true);
+  assert.equal(other.body.companyAccessEmailSent, true, "aviso de nova empresa, sem convite de senha");
+  assert.equal(other.body.inviteEmailSent, false);
+  assert.equal(resend.calls.length, 1);
+  assert.match(resend.calls[0].body.subject, /Nova empresa liberada/);
   assert.equal(one(db, "SELECT password_hash FROM users WHERE id = ?", seed.userId).password_hash, "hash");
 });
 
