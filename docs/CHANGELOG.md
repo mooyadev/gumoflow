@@ -4,6 +4,21 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.11.0] — Provisionamento: várias empresas para o mesmo e-mail de dono
+
+### Alterado
+- **`POST /api/internal/provision-tenant` — nova regra de idempotência (`lib/provision-tenant.js`):** o mesmo e-mail pode ser dono de várias empresas, sem perder a proteção contra cliques duplicados.
+  - **Com CNPJ:** o CNPJ identifica a empresa. Mesmo CNPJ ativo → devolve a empresa existente (200, sem duplicar e sem reenviar e-mail). CNPJ novo com e-mail já existente → cria a nova empresa (201) com o login existente como dono (`companies.user_id`), sem duplicar o usuário nem tocar em senha/nome/status, aplica o `ai_monthly_limit` na nova empresa e devolve o novo `companyId`. CNPJ e e-mail novos → fluxo de sempre (login + empresa + convite). Se o login já tem uma empresa **sem CNPJ e com o mesmo nome**, ela é adotada (recebe o CNPJ) em vez de duplicada.
+  - **Sem CNPJ:** e-mail + nome da empresa normalizado (sem acento, caixa, pontuação e espaços extras). Mesmo nome → mesma empresa; nome diferente → nova empresa no mesmo login.
+  - **Clique duplo:** a criação é atômica (`INSERT … SELECT … WHERE NOT EXISTS` pelo CNPJ ou, sem CNPJ, pelo nome no mesmo dono) e o login usa `INSERT OR IGNORE` — duas chamadas simultâneas resultam em uma única empresa e um único usuário.
+  - **E-mails:** provisionamento repetido nunca envia e-mail (`inviteSkippedReason: "already_provisioned"`). Login sem senha → convite para criar a senha (se não houver um pendente). Login com senha que ganhou outra empresa → novo e-mail **"Nova empresa liberada"** (`buildCompanyAccessEmailTemplate`), que leva ao login.
+  - **Resposta:** `alreadyExisted` passa a se referir à **empresa** (um login existente com empresa nova recebe 201); novos campos `ownerExisted`, `resolution` (`same_cnpj`, `same_name`, `adopted_unnamed_cnpj`, `new_company_existing_owner`, `new_owner_new_company`) e `companyAccessEmailSent`.
+- Sem migração no D1 (usa `companies.cnpj`/`user_id` existentes) e sem mudança em `wrangler.jsonc`.
+- Versão sincronizada para `1.11.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Testes em `tests/provision-multi-company.test.mjs`; `tests/onda1-flow.test.mjs` atualizado para a nova regra (nome diferente cria outra empresa; repetição não reenvia e-mail).
+
+---
+
 ## [1.10.0] — Autopreenchimento de dados empresariais por CNPJ
 
 ### Adicionado
