@@ -1,3 +1,4 @@
+import ClientDocumentField from "./client-document-field";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
@@ -241,10 +242,10 @@ export default async function ClientsPage({ searchParams }) {
             <span>Telefone / WhatsApp</span>
             <input name="phone" inputMode="tel" placeholder="(65) 99999-0000" />
           </label>
-          <label className="field">
-            <span>CPF/CNPJ</span>
-            <input name="document" inputMode="numeric" placeholder="000.000.000-00" />
-          </label>
+          <div className="field">
+            <label htmlFor="novo-cliente-documento">CPF/CNPJ</label>
+            <ClientDocumentField id="novo-cliente-documento" />
+          </div>
           <label className="field span-all">
             <span>Endereço</span>
             <input name="address" placeholder="Rua, número, bairro, cidade" />
@@ -329,10 +330,13 @@ export default async function ClientsPage({ searchParams }) {
                       <span>Telefone</span>
                       <input name="phone" inputMode="tel" defaultValue={client.phone ?? ""} />
                     </label>
-                    <label className="field">
-                      <span>CPF/CNPJ</span>
-                      <input name="document" inputMode="numeric" defaultValue={client.document ?? ""} />
-                    </label>
+                    <div className="field">
+                      <label htmlFor={`cliente-${client.id}-documento`}>CPF/CNPJ</label>
+                      <ClientDocumentField
+                        id={`cliente-${client.id}-documento`}
+                        defaultValue={client.document ?? ""}
+                      />
+                    </div>
                     <label className="field span-all">
                       <span>Endereço</span>
                       <input name="address" defaultValue={client.address ?? ""} />

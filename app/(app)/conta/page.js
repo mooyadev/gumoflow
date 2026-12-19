@@ -27,6 +27,8 @@ const ERRORS = {
   dono: "Só o dono da empresa pode mudar isso.",
   ultima: "Você precisa de pelo menos uma empresa ativa. Crie outra antes de arquivar esta.",
   pix_chave: "Informe uma chave Pix para habilitar a cobrança via Pix.",
+  cnpj: "CNPJ inválido. Confira os 14 dígitos (00.000.000/0000-00).",
+  "cnpj-em-uso": "Este CNPJ já está cadastrado em outra empresa do Gumô Flow. Fale com o suporte se a empresa for sua.",
 };
 
 const OKS = {
@@ -54,6 +56,12 @@ export default async function AccountPage({ searchParams }) {
         )
       : null;
   const recovery = await get("SELECT recovery_created_at FROM users WHERE id = ?", [user.id]);
+  // CNPJ da empresa em uso (companies.cnpj, só dígitos; coluna criada na v1.9.0).
+  const companyCnpj = active
+    ? await get("SELECT cnpj FROM companies WHERE id = ?", [active.id])
+        .then((row) => row?.cnpj || "")
+        .catch(() => "")
+    : "";
   const codeDate = recovery?.recovery_created_at
     ? recovery.recovery_created_at.slice(0, 10).split("-").reverse().join("/")
     : "";
@@ -229,6 +237,7 @@ export default async function AccountPage({ searchParams }) {
             key={active.id}
             id={active.id}
             name={active.name}
+            cnpj={companyCnpj}
             hasLogo={active.hasLogo}
             version={active.version}
           />
