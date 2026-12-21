@@ -28,6 +28,7 @@ const ERRORS = {
   ultima: "Você precisa de pelo menos uma empresa ativa. Crie outra antes de arquivar esta.",
   pix_chave: "Informe uma chave Pix para habilitar a cobrança via Pix.",
   cnpj: "CNPJ inválido. Confira os 14 dígitos (00.000.000/0000-00).",
+  whatsapp: "WhatsApp inválido. Use DDD + número, ex.: (65) 99999-0000.",
   "cnpj-em-uso": "Este CNPJ já está cadastrado em outra empresa do Gumô Flow. Fale com o suporte se a empresa for sua.",
 };
 
@@ -57,11 +58,11 @@ export default async function AccountPage({ searchParams }) {
       : null;
   const recovery = await get("SELECT recovery_created_at FROM users WHERE id = ?", [user.id]);
   // CNPJ da empresa em uso (companies.cnpj, só dígitos; coluna criada na v1.9.0).
-  const companyCnpj = active
-    ? await get("SELECT cnpj FROM companies WHERE id = ?", [active.id])
-        .then((row) => row?.cnpj || "")
-        .catch(() => "")
-    : "";
+  const companyRow = active
+    ? await get("SELECT cnpj, whatsapp FROM companies WHERE id = ?", [active.id]).catch(() => null)
+    : null;
+  const companyCnpj = companyRow?.cnpj || "";
+  const companyWhatsapp = companyRow?.whatsapp || "";
   const codeDate = recovery?.recovery_created_at
     ? recovery.recovery_created_at.slice(0, 10).split("-").reverse().join("/")
     : "";
@@ -238,6 +239,7 @@ export default async function AccountPage({ searchParams }) {
             id={active.id}
             name={active.name}
             cnpj={companyCnpj}
+            whatsapp={companyWhatsapp}
             hasLogo={active.hasLogo}
             version={active.version}
           />

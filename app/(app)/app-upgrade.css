@@ -5307,3 +5307,83 @@ body:has(.gf-app-v2[data-theme="dark"]) {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* ------------------------------------------------------------------
+   Exportar catálogo em PDF (v1.17.0)
+------------------------------------------------------------------- */
+.gf-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.gf-fieldset legend {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.gf-radio-list {
+  display: grid;
+  gap: 4px;
+}
+
+.gf-catalog-summary {
+  align-self: start;
+  position: sticky;
+  top: 16px;
+}
+
+.gf-catalog-count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.gf-catalog-count strong {
+  font-size: 2.2rem;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gf-catalog-warning {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.gf-catalog-warning .small {
+  color: var(--text);
+}
+
+@media (max-width: 960px) {
+  .gf-catalog-summary {
+    position: static;
+  }
+}
+
+.gf-catalog-summary input,
+.gf-catalog-summary select {
+  width: 100%;
+  min-width: 0;
+}
+
+.gf-catalog-linkhint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}

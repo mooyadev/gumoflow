@@ -4,6 +4,24 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.17.0] — Catálogo de produtos em PDF para o WhatsApp
+
+### Adicionado
+- **Exportar catálogo** (`/catalogo/exportar`, botão no Catálogo): categorias (todas ou escolhidas), "Apenas produtos em estoque", preço padrão, preço personalizado de um cliente (mesma engine da tabela do cliente) ou sem preço, capa com logo/WhatsApp, sumário por categoria e layout em grade (2 colunas) ou lista compacta.
+- **Prévia instantânea** de produtos, categorias e páginas antes de gerar, calculada com as mesmas medidas do PDF.
+- **PDF do catálogo**: fotos 1:1 em moldura branca, nome, unidade/embalagem (caixa e pedido mínimo), SKU discreto e preço em destaque (preço de catálogo riscado na tabela do cliente); rodapé "Página X de Y".
+- **Aviso de catálogo grande** (> 80 itens) com "Enviar por categoria" e **link leve** (`/c/[token]`, 30 dias, PDF gerado na hora com os preços atuais).
+- **Baixar PDF** e **Enviar no WhatsApp** (Web Share de arquivo no celular; `wa.me` + download no desktop, com o número do cliente quando há tabela de cliente).
+- Campo **WhatsApp da empresa** em Configurações (`companies.whatsapp`), usado na capa.
+
+### Alterado
+- `SCHEMA_VERSION = 12` (`migrateV12`, idempotente): `companies.whatsapp` e tabela `catalogo_links` (ADR-020). Excluir um login apaga também os links de catálogo das empresas dele.
+- Testes de migração passam a comparar com `SCHEMA_VERSION` em vez de um número fixo.
+- Versão sincronizada para `1.17.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Testes em `tests/catalog-export.test.mjs`, incluindo layout com 10 e 60 produtos (grade e lista).
+
+---
+
 ## [1.16.0] — Cadastro de produto por foto com IA (estúdio #FFFFFF 1:1 e leitura da embalagem)
 
 ### Adicionado

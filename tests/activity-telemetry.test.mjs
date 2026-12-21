@@ -76,7 +76,7 @@ async function seeded() {
 test("migração v8: products.updated_at e índices (company_id, updated_at), sem pragma", async () => {
   const db = createD1();
   await ensureSchema(db, {});
-  assert.equal(SCHEMA_VERSION, 11);
+  assert.equal(SCHEMA_VERSION, 12);
   const sqlOf = (name) => String(db.sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(name)?.sql ?? "");
   assert.match(sqlOf("products"), /\bupdated_at\b/);
   assert.match(sqlOf("idx_orders_company_updated"), /orders\(company_id, updated_at\)/);

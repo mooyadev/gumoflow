@@ -101,6 +101,9 @@ export default async function CatalogPage({ searchParams }) {
               <span>Importar<span className="gf-label-long"> planilha</span></span>
             </Link>
           )}
+          <Link href="/catalogo/exportar" className="btn btn-primary" aria-label="Exportar catálogo em PDF">
+            <span>Exportar<span className="gf-label-long"> catálogo</span></span>
+          </Link>
         </div>
       </div>
 
