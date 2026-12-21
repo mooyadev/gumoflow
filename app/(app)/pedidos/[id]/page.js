@@ -9,11 +9,20 @@ import { photoUrl } from "@/lib/photo";
 import { priceSourceLabel } from "@/lib/pricing";
 import { nextStatus, STATUS } from "@/lib/status";
 import { SHARE_LINK_ACTIVE_SQL, SHARE_LINK_TTL_DAYS } from "@/lib/share-link";
-import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
+import { buildOrderWhatsAppUrl } from "@/lib/whatsapp";
 import ConfirmButton from "../../usuarios/confirm-button";
 import CopyLink from "../../usuarios/copy-link";
 import {
+  buildCommercialMessage,
+  buildWhatsAppLink,
+  formatIsoDateBr,
+  isQuoteExpired,
+  quoteValidUntil,
+} from "@/lib/order-commercial";
+import ShareActions from "./share-actions";
+import {
   changeStatus,
+  convertToOrder,
   createShareLink,
   duplicateOrder,
   regenerateShareLink,
@@ -76,7 +85,21 @@ export default async function OrderPage({ params, searchParams }) {
   const proto = requestHeaders.get("x-forwarded-proto") ?? "https";
   const host = requestHeaders.get("host") ?? "";
   const origin = host ? `${proto}://${host}` : "";
-  const hasClientPhone = Boolean(normalizeBrazilPhone(order.client_phone));
+  const isQuote = order.status === "orcamento";
+  const validUntil = quoteValidUntil(order);
+  const expired = isQuoteExpired(order);
+  const commercialMessage = buildCommercialMessage({
+    clientName: order.client_name,
+    companyName: company.name,
+    status: order.status,
+    number: order.number,
+    itemCount: items.length,
+    totalCents: order.total_cents,
+    validUntil,
+    shareUrl: shareActive && origin ? `${origin}${sharePath}` : "",
+  });
+  const commercialWhatsappUrl = buildWhatsAppLink(order.client_phone, commercialMessage);
+  const pdfModel = isQuote ? "orcamento" : "pedido";
   const whatsappUrl = buildOrderWhatsAppUrl({
     clientName: order.client_name,
     clientPhone: order.client_phone,
@@ -96,7 +119,9 @@ export default async function OrderPage({ params, searchParams }) {
       <div className="page-head">
         <div>
           <div className="title-row">
-            <h1>Pedido #{orderNumber(order.number)}</h1>
+            <h1>
+              {isQuote ? "Orçamento" : "Pedido"} #{orderNumber(order.number)}
+            </h1>
             <span className={`badge ${status.cls}`}>{status.label}</span>
           </div>
           <p className="muted">
@@ -104,63 +129,55 @@ export default async function OrderPage({ params, searchParams }) {
             {order.client_approved_at
               ? ` · aprovado pelo cliente em ${formatDateTime(order.client_approved_at)}`
               : ""}
+            {isQuote && (
+              <span className={`gf-validity${expired ? " is-expired" : ""}`}>
+                {expired ? `Validade vencida em ${formatIsoDateBr(validUntil)}` : `Válido até ${formatIsoDateBr(validUntil)}`}
+              </span>
+            )}
           </p>
         </div>
 
-        <div className="actions">
-          {canEdit && (
-            <Link href={`/pedidos/${order.id}/editar`} className="btn btn-primary">
-              {order.status === "orcamento" ? "Editar orçamento" : "Editar pedido"}
-            </Link>
-          )}
-          <form action={duplicateOrder}>
-            <input type="hidden" name="id" value={order.id} />
-            <button type="submit" className="btn">
-              Duplicar
-            </button>
-          </form>
-          <a
-            className="btn gf-wa-action"
-            href={whatsappUrl}
-            target="_blank"
-            rel="noreferrer"
-            title={
-              hasClientPhone
-                ? "Abrir WhatsApp do cliente com mensagem pronta"
-                : "Abrir WhatsApp para escolher o contato"
-            }
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-            </svg>
-            WhatsApp
-          </a>
-          <a
-            className="btn"
-            href={`/pedidos/${order.id}/pdf?modelo=orcamento`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            PDF do orçamento
-          </a>
-          <a
-            className="btn"
-            href={`/pedidos/${order.id}/pdf?modelo=pedido`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            PDF do pedido
-          </a>
+        <div className="actions gf-order-actions">
+          <ShareActions
+            pdfUrl={`/pedidos/${order.id}/pdf?modelo=${pdfModel}`}
+            fileName={`${pdfModel}-${orderNumber(order.number)}.pdf`}
+            title={`${isQuote ? "Orçamento" : "Pedido"} nº ${orderNumber(order.number)}`}
+            message={commercialMessage}
+            whatsappUrl={commercialWhatsappUrl}
+          />
+          <div className="gf-share-group" role="group" aria-label="Gerenciar documento">
+            {canEdit && (
+              <Link href={`/pedidos/${order.id}/editar`} className="btn">
+                Editar
+              </Link>
+            )}
+            <form action={duplicateOrder}>
+              <input type="hidden" name="id" value={order.id} />
+              <button type="submit" className="btn">
+                Duplicar
+              </button>
+            </form>
+          </div>
+          {isQuote &&
+            (expired ? (
+              <ConfirmButton
+                action={convertToOrder}
+                fields={{ orderId: order.id }}
+                label="Converter em Pedido"
+                pendingLabel="Convertendo…"
+                className="btn btn-primary gf-convert-btn"
+                message={`A validade deste orçamento venceu em ${formatIsoDateBr(validUntil)}. Converter em pedido mesmo assim? Os preços ficam como estão no orçamento.`}
+              />
+            ) : (
+              <ConfirmButton
+                action={convertToOrder}
+                fields={{ orderId: order.id }}
+                label="Converter em Pedido"
+                pendingLabel="Convertendo…"
+                className="btn btn-primary gf-convert-btn"
+                message={`Converter o orçamento #${orderNumber(order.number)} em pedido? O estoque é conferido agora e baixado na separação.`}
+              />
+            ))}
         </div>
       </div>
 
@@ -168,6 +185,17 @@ export default async function OrderPage({ params, searchParams }) {
         <p className="alert">
           Estoque insuficiente para separar este pedido. Ajuste o estoque no catálogo.
         </p>
+      )}
+
+      {erro === "estoque-conversao" && (
+        <p className="alert">
+          Não foi possível converter: falta estoque para pelo menos um item. Ajuste o estoque no
+          catálogo ou as quantidades do orçamento. Nada foi alterado.
+        </p>
+      )}
+
+      {ok === "convertido" && (
+        <p className="ok">Orçamento convertido em pedido. A baixa de estoque acontece na separação.</p>
       )}
 
       {erro === "conflito" && (
@@ -282,6 +310,28 @@ export default async function OrderPage({ params, searchParams }) {
             })}
           </div>
 
+          {(Number(order.frete_cents) > 0 || Number(order.servicos_cents) > 0) && (
+            <div className="gf-order-extras">
+              {Number(order.frete_cents) > 0 && (
+                <div className="summary-line">
+                  <span className="muted">Frete</span>
+                  <span className="mono">{brl(order.frete_cents)}</span>
+                </div>
+              )}
+              {Number(order.servicos_cents) > 0 && (
+                <div className="summary-line">
+                  <span className="muted">Serviços adicionais</span>
+                  <span className="mono">{brl(order.servicos_cents)}</span>
+                </div>
+              )}
+            </div>
+          )}
+          {order.observacoes && (
+            <p className="muted small gf-order-notes">
+              <strong>Observações:</strong> {order.observacoes}
+            </p>
+          )}
+
           <div className="total-row">
             <span>Total</span>
             <strong>{brl(order.total_cents)}</strong>
@@ -299,7 +349,12 @@ export default async function OrderPage({ params, searchParams }) {
 
           <h2 className="mt">Situação</h2>
 
-          {next ? (
+          {isQuote ? (
+            <p className="muted small">
+              Orçamento aberto. Use <strong>Converter em Pedido</strong> no topo quando o cliente
+              aprovar.
+            </p>
+          ) : next ? (
             <form action={changeStatus} className="stack">
               <input type="hidden" name="orderId" value={order.id} />
               <input type="hidden" name="status" value={next} />
@@ -328,13 +383,8 @@ export default async function OrderPage({ params, searchParams }) {
           {sharePath ? (
             <div className="stack">
               <CopyLink path={sharePath} />
-              <a
-                className="btn btn-primary btn-block"
-                href={whatsappUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Enviar no WhatsApp
+              <a className="btn btn-block" href={whatsappUrl} target="_blank" rel="noreferrer">
+                Enviar link no WhatsApp
               </a>
               <a
                 className="btn btn-block"
@@ -382,18 +432,10 @@ export default async function OrderPage({ params, searchParams }) {
                     válido por {SHARE_LINK_TTL_DAYS} dias.
                   </p>
                 )}
-                <button type="submit" className="btn btn-primary btn-block">
+                <button type="submit" className="btn btn-block">
                   {shareExpired ? "Gerar novo link" : "Criar link para WhatsApp"}
                 </button>
               </form>
-              <a
-                className="btn btn-block gf-wa-action"
-                href={whatsappUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Enviar resumo no WhatsApp
-              </a>
             </div>
           )}
         </aside>

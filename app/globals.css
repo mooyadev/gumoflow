@@ -2093,3 +2093,107 @@ input::placeholder {
     padding: 0;
   }
 }
+
+/* ------------------------------------------------------------------
+   Documento comercial (v1.14.0): ações agrupadas, validade, extras
+------------------------------------------------------------------- */
+.gf-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.gf-share-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.gf-share-group > form {
+  margin: 0;
+}
+.gf-share-note {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+}
+.gf-convert-btn {
+  min-height: 44px;
+  padding-inline: 18px;
+  font-weight: 650;
+}
+.gf-validity {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text, var(--accent));
+  font-size: 12px;
+  font-weight: 600;
+}
+.gf-validity.is-expired {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.gf-order-extras {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+.gf-order-notes {
+  margin: 10px 0 0;
+  white-space: pre-line;
+}
+.gf-pub-extras {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+}
+.gf-pub-extras > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gf-pub-extras dt {
+  color: var(--muted);
+}
+.gf-pub-extras dd {
+  margin: 0;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+.gf-pub-notes {
+  margin: 10px 0 0;
+  color: var(--text-soft);
+  font-size: 14px;
+  white-space: pre-line;
+}
+/* Mobile: CTA primário sozinho na 1ª linha (Fitts), depois os grupos lado a lado. */
+@media (max-width: 767px) {
+  .gf-app-v2 .page-head > .actions.gf-order-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+  }
+  .gf-app-v2 .page-head > .actions.gf-order-actions > * {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  .gf-app-v2 .page-head > .actions.gf-order-actions > form:has(.gf-convert-btn) {
+    order: -1;
+  }
+  .gf-app-v2 .page-head > .actions.gf-order-actions .gf-share-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .gf-app-v2 .page-head > .actions.gf-order-actions .gf-share-group > form {
+    display: flex;
+  }
+  .gf-app-v2 .page-head > .actions.gf-order-actions .gf-convert-btn {
+    min-height: 48px;
+    font-size: 1rem;
+  }
+}
