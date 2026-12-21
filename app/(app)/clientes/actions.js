@@ -4,10 +4,28 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
-import { get, run } from "@/lib/db";
+import { get, getDB, run } from "@/lib/db";
+import {
+  deleteClientPriceRule,
+  normalizePct,
+  parseMoneyToCents,
+  saveClientPriceRule,
+} from "@/lib/pricing";
 import { canManageCompany } from "@/lib/roles";
 
 const text = (value) => String(value ?? "").trim();
+
+const optional = (value, max = 120) => {
+  const clean = text(value).slice(0, max);
+  return clean || null;
+};
+
+// Campo vazio = 0%. Valor fora de 0–100 = inválido (null).
+function parseDiscount(value) {
+  const raw = text(value);
+  if (!raw) return 0;
+  return normalizePct(raw);
+}
 
 function parseInteger(input, fallback = 0) {
   const digits = String(input ?? "").replace(/[^\d-]/g, "");
@@ -22,13 +40,25 @@ export async function createClient(formData) {
   const name = text(formData.get("name"));
   if (!name) redirect("/clientes?erro=dados");
 
-  await run("INSERT INTO clients (company_id, name, phone, document, address) VALUES (?, ?, ?, ?, ?)", [
-    company.id,
-    name,
-    text(formData.get("phone")),
-    text(formData.get("document")),
-    text(formData.get("address")),
-  ]);
+  // Desconto padrão é política de preço: só o dono define.
+  const canManage = await canManageCompany(user.id, company.id);
+  const discount = canManage ? parseDiscount(formData.get("default_discount_pct")) : 0;
+  if (discount === null) redirect("/clientes?erro=desconto");
+
+  await run(
+    `INSERT INTO clients (company_id, name, phone, document, address, inscricao_estadual, ponto_referencia, default_discount_pct)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      company.id,
+      name,
+      text(formData.get("phone")),
+      text(formData.get("document")),
+      text(formData.get("address")),
+      optional(formData.get("inscricao_estadual"), 30),
+      optional(formData.get("ponto_referencia"), 200),
+      discount,
+    ],
+  );
 
   revalidatePath("/clientes");
   revalidatePath("/pedidos/novo");
@@ -73,16 +103,81 @@ export async function updateClient(formData) {
   const name = text(formData.get("name"));
   if (!name) redirect("/clientes?erro=dados");
 
-  await run("UPDATE clients SET name = ?, phone = ?, document = ?, address = ? WHERE id = ? AND company_id = ?", [
-    name,
-    text(formData.get("phone")),
-    text(formData.get("document")),
-    text(formData.get("address")),
-    id,
-    company.id,
-  ]);
+  const back = text(formData.get("returnTo")) === "ficha" ? `/clientes/${id}` : "/clientes";
+
+  await run(
+    `UPDATE clients
+        SET name = ?, phone = ?, document = ?, address = ?, inscricao_estadual = ?, ponto_referencia = ?
+      WHERE id = ? AND company_id = ?`,
+    [
+      name,
+      text(formData.get("phone")),
+      text(formData.get("document")),
+      text(formData.get("address")),
+      optional(formData.get("inscricao_estadual"), 30),
+      optional(formData.get("ponto_referencia"), 200),
+      id,
+      company.id,
+    ],
+  );
+
+  // Desconto padrão só muda pelas mãos do dono (o campo nem aparece para vendedor).
+  if (formData.has("default_discount_pct") && (await canManageCompany(user.id, company.id))) {
+    const discount = parseDiscount(formData.get("default_discount_pct"));
+    if (discount === null) redirect(`${back}?erro=desconto`);
+    await run("UPDATE clients SET default_discount_pct = ? WHERE id = ? AND company_id = ?", [
+      discount,
+      id,
+      company.id,
+    ]);
+  }
 
   revalidatePath("/clientes");
+  revalidatePath(`/clientes/${id}`);
   revalidatePath("/pedidos");
-  redirect("/clientes?ok=salvo");
+  redirect(`${back}?ok=salvo`);
+}
+
+// ---------------------------------------------------------------------------
+// Preços especiais (cliente_produto_precos) — só o dono mexe em preço.
+// ---------------------------------------------------------------------------
+export async function saveClientPrice(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  const clientId = parseInteger(formData.get("clientId"));
+  const back = `/clientes/${clientId}`;
+  if (!(await canManageCompany(user.id, company.id))) redirect(`${back}?erro=dono-preco`);
+
+  const mode = text(formData.get("mode"));
+  const db = await getDB();
+  const result = await saveClientPriceRule(db, company.id, {
+    clientId,
+    productId: parseInteger(formData.get("productId")),
+    mode,
+    fixedPriceCents: mode === "fixed" ? parseMoneyToCents(formData.get("value")) : null,
+    discountPct: mode === "discount_pct" ? normalizePct(formData.get("value")) : null,
+  });
+  if (!result.ok) redirect(`${back}?erro=regra-${result.code}`);
+
+  revalidatePath(back);
+  revalidatePath("/pedidos/novo");
+  redirect(`${back}?ok=regra`);
+}
+
+export async function removeClientPrice(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  const clientId = parseInteger(formData.get("clientId"));
+  const back = `/clientes/${clientId}`;
+  if (!(await canManageCompany(user.id, company.id))) redirect(`${back}?erro=dono-preco`);
+
+  const db = await getDB();
+  await deleteClientPriceRule(db, company.id, {
+    clientId,
+    productId: parseInteger(formData.get("productId")),
+  });
+
+  revalidatePath(back);
+  revalidatePath("/pedidos/novo");
+  redirect(`${back}?ok=regra-removida`);
 }

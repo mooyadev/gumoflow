@@ -1771,3 +1771,255 @@ input::placeholder {
     display: block;
   }
 }
+
+/* ------------------------------------------------------------------
+   Tabela de preço por cliente (v1.12.0)
+   Badges discretos de origem do preço — tokens de status com contraste AA
+   nos temas claro e escuro (texto do token sobre o fundo "-soft").
+------------------------------------------------------------------- */
+.gf-price-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+.gf-price-badge.is-rule_fixed {
+  background: var(--info-soft);
+  border-color: transparent;
+  color: var(--info);
+}
+.gf-price-badge.is-rule_discount,
+.gf-price-badge.is-client_default {
+  background: var(--ok-soft);
+  border-color: transparent;
+  color: var(--ok);
+}
+.gf-price-badge.is-manual {
+  background: var(--warn-soft);
+  border-color: transparent;
+  color: var(--warn);
+}
+
+.gf-line-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.gf-line-base {
+  color: var(--muted);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+.gf-line-price {
+  color: var(--text);
+  font-weight: 600;
+}
+.gf-line-discount {
+  color: var(--ok);
+  font-weight: 650;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.gf-link-btn {
+  align-self: flex-start;
+  justify-self: start;
+  margin-top: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text, var(--accent));
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.gf-link-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+  border-radius: 4px;
+}
+
+.gf-line-price-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+}
+.gf-line-price-editor input {
+  width: 110px;
+  min-height: 34px;
+}
+.gf-line-price-hint,
+.gf-line-price-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.gf-seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+}
+.gf-seg button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gf-seg button.is-active {
+  background: var(--accent);
+  color: var(--accent-fg, #ffffff);
+}
+.gf-seg button:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.gf-pricing-note {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* Ficha do cliente: dados secundários e preços especiais */
+.gf-secondary {
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+}
+.gf-secondary > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.gf-secondary[open] > summary {
+  margin-bottom: 8px;
+}
+
+.gf-price-rules {
+  width: 100%;
+  border-collapse: collapse;
+}
+.gf-price-rules th,
+.gf-price-rules td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+.gf-price-rules th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.gf-price-rules .right {
+  text-align: right;
+}
+
+.gf-rule-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.gf-rule-mode {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+}
+.gf-rule-mode label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gf-rule-mode label {
+  position: relative;
+}
+.gf-rule-mode input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.gf-rule-mode label:has(input:checked) {
+  background: var(--accent);
+  color: var(--accent-fg, #ffffff);
+}
+.gf-rule-mode label:has(input:focus-visible) {
+  box-shadow: var(--ring);
+}
+
+@media (max-width: 720px) {
+  .gf-rule-form {
+    grid-template-columns: 1fr;
+  }
+  .gf-price-rules thead {
+    display: none;
+  }
+  .gf-price-rules tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .gf-price-rules td {
+    padding: 0;
+    border: 0;
+  }
+  .gf-price-rules .right {
+    text-align: left;
+  }
+}
+.gf-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.gf-fieldset > legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-soft);
+}

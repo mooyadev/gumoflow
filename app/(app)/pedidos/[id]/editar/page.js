@@ -43,9 +43,11 @@ export default async function EditOrderPage({ params }) {
       ORDER BY p.name`,
     [company.id, orderId],
   );
-  const items = await all(
+  const rows = await all(
     `SELECT i.product_id AS id, i.quantity, i.description AS name, i.unit,
-            i.unit_price_cents AS price_cents, COALESCE(p.code, '') AS code,
+            i.unit_price_cents AS price_cents, i.price_source,
+            COALESCE(p.price_cents, i.list_price_cents, i.unit_price_cents) AS base_price_cents,
+            COALESCE(p.code, '') AS code,
             COALESCE(p.stock, 0) AS stock, p.image_url${itemCostColumn},
             EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = i.product_id) AS has_image
        FROM order_items i
@@ -54,6 +56,11 @@ export default async function EditOrderPage({ params }) {
       ORDER BY i.id`,
     [orderId],
   );
+  // Linha editada no pedido continua com o preço gravado; as demais seguem a tabela do cliente.
+  const items = rows.map((row) => ({
+    ...row,
+    override: row.price_source === "manual" ? { mode: "price", priceCents: Number(row.price_cents) } : null,
+  }));
 
   return (
     <>
@@ -71,6 +78,7 @@ export default async function EditOrderPage({ params }) {
         products={products}
         order={{ id: order.id, clientId: order.client_id, items }}
         showMargin={isOwner}
+        canEditPrice={isOwner}
       />
     </>
   );
