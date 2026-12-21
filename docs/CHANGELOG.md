@@ -4,6 +4,14 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [Não lançado] — Contato da Receita e telefone comercial pelo Google Maps
+
+### Adicionado
+- **`GET /api/cnpj/[cnpj]`:** `lib/cnpj-lookup.js` sincronizado com o Gumô Núcleo — novos campos aditivos `contato_sugerido`, `email_sugerido` e `telefone_sugerido`.
+- **`/clientes`:** o telefone da Receita deixa de ser autopreenchido; aparece como sugestão com o aviso "Dados da Receita — confirme se não é o contato do contador." e o botão "Usar este contato".
+- **`POST /api/cnpj/[cnpj]/google-places` (autenticado):** botão "Buscar telefone comercial (Google Maps)" via Google Places API (New) Text Search, só sob demanda. Secret `GOOGLE_PLACES_API_KEY`; trava global de 30 consultas/dia em D1 (`google_places_daily_quota`, só dia + contador); resultado nunca gravado (`Cache-Control: no-store`) e exibido com "Fonte: Google Maps" (`lib/google-places.js`, ADR-014).
+- Testes em `tests/google-places.test.mjs` e `tests/cnpj.test.mjs`.
+
 ## [1.12.0] — Tabela de preço por cliente (B2B) e dados comerciais/fiscais
 
 ### Adicionado

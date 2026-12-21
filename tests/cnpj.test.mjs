@@ -120,7 +120,7 @@ test("CNPJ inválido → 400 em pt-BR sem chamar nenhum provedor", async () => {
 
 // --- 2. Normalização dos 3 provedores -------------------------------------------
 test("normalização: BrasilAPI, Minha Receita e CNPJ.ws saem no mesmo formato", () => {
-  const keys = ["cnpj", "razao_social", "nome_fantasia", "situacao_cadastral", "email", "telefone", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "cnae_principal", "source"];
+  const keys = ["cnpj", "razao_social", "nome_fantasia", "situacao_cadastral", "email", "telefone", "cep", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "cnae_principal", "source", "contato_sugerido", "email_sugerido", "telefone_sugerido"];
 
   const a = normalizeBrasilApi(BRASILAPI, VALID_DIGITS);
   assert.deepEqual(Object.keys(a), keys);
@@ -140,6 +140,9 @@ test("normalização: BrasilAPI, Minha Receita e CNPJ.ws saem no mesmo formato",
     uf: "MT",
     cnae_principal: "6201-5/01 - Desenvolvimento de programas de computador sob encomenda",
     source: "brasilapi",
+    contato_sugerido: "",
+    email_sugerido: "contato@exemplo.com.br",
+    telefone_sugerido: "(65) 3322-1100",
   });
 
   const b = normalizeMinhaReceita(MINHARECEITA, VALID_DIGITS);
@@ -168,6 +171,9 @@ test("normalização: BrasilAPI, Minha Receita e CNPJ.ws saem no mesmo formato",
     uf: "MT",
     cnae_principal: "6201-5/01 - Desenvolvimento de programas de computador sob encomenda",
     source: "cnpjws",
+    contato_sugerido: "",
+    email_sugerido: "financeiro@exemplo.com.br",
+    telefone_sugerido: "(65) 99988-7766",
   });
 
   // Resposta vazia não quebra o normalizador.
