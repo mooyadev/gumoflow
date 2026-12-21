@@ -104,7 +104,7 @@ test("banco zerado: a migração completa cria orders.share_token e o índice ú
 
   const version = db.sqlite.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get();
   assert.equal(Number(version.value), SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 6);
+  assert.equal(SCHEMA_VERSION, 7);
 });
 
 test("banco zerado com seed demo: o link público consegue gravar e achar share_token", async () => {
@@ -142,7 +142,7 @@ test("banco na v3 sem share_token: a migração incremental v4 corrige e encerra
   assert.match(tableSql(db, "orders"), /\bshare_token\b/);
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM sessions").get().n, 0, "sessões em texto puro são encerradas");
   assert.ok(db.sqlite.prepare("SELECT used_at FROM invites WHERE token = 'legado'").get().used_at, "convite legado invalidado");
-  assert.equal(Number(db.sqlite.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get().value), 6, "v3 sobe direto até a v6 (v4 + v5 + v6)");
+  assert.equal(Number(db.sqlite.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get().value), 7, "v3 sobe direto até a v7 (v4 + v5 + v6 + v7)");
 
   // Idempotente: rodar de novo não apaga sessões novas.
   db.sqlite.exec("INSERT INTO sessions (token, user_id, expires_at) VALUES ('nova', 1, '2099-01-01 00:00:00')");
