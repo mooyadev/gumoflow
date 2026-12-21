@@ -7,6 +7,8 @@ import { requireCompany } from "@/lib/company";
 import { all, get, getDB, run } from "@/lib/db";
 import { insertOrderWithNumber } from "@/lib/order-number";
 import { changeOrderStatusCore, createOrderCore, updateOrderCore } from "@/lib/order-workflow";
+import { loadClientPricing } from "@/lib/pricing";
+import { canManageCompany } from "@/lib/roles";
 import { regenerateShareToken, revokeShareToken } from "@/lib/share-link";
 
 export async function createOrder(input) {
@@ -14,11 +16,15 @@ export async function createOrder(input) {
   const company = await requireCompany(user.id);
   const db = await getDB();
 
+  // Só quem pode mexer em preço (dono) edita o preço de uma linha; o servidor decide.
+  const canOverridePrice = await canManageCompany(user.id, company.id);
+
   const result = await createOrderCore(db, {
     companyId: company.id,
     userId: user.id,
     clientId: input?.clientId,
     items: input?.items,
+    canOverridePrice,
   });
   if (result.ok) revalidatePath("/pedidos");
   return result;
@@ -31,17 +37,29 @@ export async function updateOrder(orderId, input) {
   const company = await requireCompany(user.id);
   const db = await getDB();
 
+  const canOverridePrice = await canManageCompany(user.id, company.id);
+
   const result = await updateOrderCore(db, {
     companyId: company.id,
     orderId,
     clientId: input?.clientId,
     items: input?.items,
+    canOverridePrice,
   });
   if (result.ok) {
     revalidatePath("/pedidos");
     revalidatePath(`/pedidos/${result.id}`);
   }
   return { ok: result.ok, id: result.id, error: result.error };
+}
+
+// Tabela de preço do cliente para a prévia na tela (o servidor recalcula ao salvar).
+export async function getClientPricing(clientId) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  const db = await getDB();
+  const pricing = await loadClientPricing(db, company.id, clientId);
+  return pricing ?? { clientId: 0, defaultDiscountPct: 0, rules: {} };
 }
 
 // Copia um pedido para um orçamento novo, com outro número e os mesmos itens.
@@ -55,7 +73,7 @@ export async function duplicateOrder(formData) {
   if (!order) redirect("/pedidos");
 
   const items = await all(
-    `SELECT product_id, description, unit, quantity, unit_price_cents
+    `SELECT product_id, description, unit, quantity, unit_price_cents, price_source, list_price_cents, discount_pct
        FROM order_items
       WHERE order_id = ?
       ORDER BY id`,
@@ -75,7 +93,8 @@ export async function duplicateOrder(formData) {
     ...items.map((item) =>
       db
         .prepare(
-          "INSERT INTO order_items (order_id, product_id, description, unit, quantity, unit_price_cents) VALUES ((SELECT id FROM orders WHERE number = ? AND company_id = ?), ?, ?, ?, ?, ?)",
+          `INSERT INTO order_items (order_id, product_id, description, unit, quantity, unit_price_cents, price_source, list_price_cents, discount_pct)
+           VALUES ((SELECT id FROM orders WHERE number = ? AND company_id = ?), ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           number,
@@ -85,6 +104,9 @@ export async function duplicateOrder(formData) {
           item.unit,
           item.quantity,
           item.unit_price_cents,
+          item.price_source ?? null,
+          item.list_price_cents ?? null,
+          item.discount_pct ?? null,
         ),
     ),
   ]);

@@ -20,6 +20,18 @@ function parseMoney(input) {
   return Number.isFinite(value) ? Math.round(value * 100) : 0;
 }
 
+const optional = (value, max) => {
+  const clean = text(value).slice(0, max);
+  return clean || null;
+};
+
+// NCM: só dígitos (8), guardado como 0000.00.00 quando completo.
+function normalizeNcm(value) {
+  const digits = String(value ?? "").replace(/\D/g, "").slice(0, 8);
+  if (!digits) return null;
+  return digits.length === 8 ? `${digits.slice(0, 4)}.${digits.slice(4, 6)}.${digits.slice(6)}` : digits;
+}
+
 function parseInteger(input, fallback = 0) {
   const digits = String(input ?? "").replace(/[^\d-]/g, "");
   const value = Number(digits);
@@ -49,8 +61,8 @@ export async function createProduct(formData) {
   const statements = [
     db
       .prepare(
-        `INSERT INTO products (company_id, name, code, category, unit, price_cents, cost_cents, stock, min_stock, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO products (company_id, name, code, category, unit, price_cents, cost_cents, stock, min_stock, active, sku, marca, ncm)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       )
       .bind(
         company.id,
@@ -62,6 +74,9 @@ export async function createProduct(formData) {
         cost,
         stock,
         minStock,
+        optional(formData.get("sku"), 60),
+        optional(formData.get("marca"), 80),
+        normalizeNcm(formData.get("ncm")),
       ),
   ];
 
@@ -106,8 +121,9 @@ export async function updateProduct(formData) {
 
   await run(
     `UPDATE products
-        SET name = ?, code = ?, category = ?, unit = ?, price_cents = ?, cost_cents = ?, min_stock = ?, active = ?
-      WHERE id = ?`,
+        SET name = ?, code = ?, category = ?, unit = ?, price_cents = ?, cost_cents = ?, min_stock = ?, active = ?,
+            sku = ?, marca = ?, ncm = ?
+      WHERE id = ? AND company_id = ?`,
     [
       name,
       code,
@@ -117,7 +133,11 @@ export async function updateProduct(formData) {
       Math.max(0, parseMoney(formData.get("cost"))),
       Math.max(0, parseInteger(formData.get("min_stock"))),
       formData.get("active") === "1" ? 1 : 0,
+      optional(formData.get("sku"), 60),
+      optional(formData.get("marca"), 80),
+      normalizeNcm(formData.get("ncm")),
       id,
+      company.id,
     ],
   );
 

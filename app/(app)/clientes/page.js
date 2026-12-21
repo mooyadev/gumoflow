@@ -19,7 +19,12 @@ const MESSAGES = {
 const ERRORS = {
   dados: "Preencha o nome do cliente.",
   dono: "Só o dono da empresa pode desativar um cliente.",
+  desconto: "Desconto padrão inválido. Use um valor de 0 a 100%.",
 };
+
+function pctLabel(value) {
+  return `${Number(value || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+}
 
 function getInitials(name) {
   return String(name || "?")
@@ -50,7 +55,9 @@ export default async function ClientsPage({ searchParams }) {
   const [role, allClients] = await Promise.all([
     getCompanyRole(user, company.id),
     all(
-      `SELECT c.*, COUNT(o.id) AS orders
+      `SELECT c.*, COUNT(o.id) AS orders,
+              (SELECT COUNT(*) FROM cliente_produto_precos r
+                WHERE r.company_id = c.company_id AND r.cliente_id = c.id) AS price_rules
          FROM clients c
          LEFT JOIN orders o ON o.client_id = c.id AND o.company_id = c.company_id
         WHERE c.company_id = ?
@@ -250,6 +257,25 @@ export default async function ClientsPage({ searchParams }) {
             <span>Endereço</span>
             <input name="address" placeholder="Rua, número, bairro, cidade" />
           </label>
+          <details className="gf-secondary span-all">
+            <summary>Dados fiscais e comerciais (opcional)</summary>
+            <div className="form-grid">
+              <label className="field">
+                <span>Inscrição estadual</span>
+                <input name="inscricao_estadual" maxLength={30} placeholder="Isento ou número" />
+              </label>
+              {canManage && (
+                <label className="field">
+                  <span>Desconto padrão (%)</span>
+                  <input name="default_discount_pct" inputMode="decimal" placeholder="0" />
+                </label>
+              )}
+              <label className="field span-all">
+                <span>Ponto de referência</span>
+                <input name="ponto_referencia" maxLength={200} placeholder="Ex.: ao lado do posto" />
+              </label>
+            </div>
+          </details>
           <div className="span-all">
             <button type="submit" className="btn btn-primary">
               Criar cliente
@@ -286,6 +312,22 @@ export default async function ClientsPage({ searchParams }) {
                         {ordersCount === 1 ? "1 pedido" : `${ordersCount} pedidos`}
                         {client.active !== 1 ? " · Inativo" : ""}
                       </span>
+                      {(Number(client.default_discount_pct || 0) > 0 || Number(client.price_rules || 0) > 0) && (
+                        <span className="gf-client-sub">
+                          {Number(client.default_discount_pct || 0) > 0 && (
+                            <span className="gf-price-badge is-client_default">
+                              Desc. {pctLabel(client.default_discount_pct)}
+                            </span>
+                          )}{" "}
+                          {Number(client.price_rules || 0) > 0 && (
+                            <span className="gf-price-badge is-rule_fixed">
+                              {Number(client.price_rules) === 1
+                                ? "1 preço especial"
+                                : `${client.price_rules} preços especiais`}
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </div>
                   </div>
                   {wa && (
@@ -318,6 +360,10 @@ export default async function ClientsPage({ searchParams }) {
                   )}
                 </div>
 
+                <Link href={`/clientes/${client.id}`} className="gf-link-btn small">
+                  Ficha e preços especiais
+                </Link>
+
                 <details className="gf-manage">
                   <summary>Editar dados</summary>
                   <form action={updateClient} className="form-grid">
@@ -341,6 +387,37 @@ export default async function ClientsPage({ searchParams }) {
                       <span>Endereço</span>
                       <input name="address" defaultValue={client.address ?? ""} />
                     </label>
+                    <details className="gf-secondary span-all">
+                      <summary>Dados fiscais e comerciais</summary>
+                      <div className="form-grid">
+                        <label className="field">
+                          <span>Inscrição estadual</span>
+                          <input
+                            name="inscricao_estadual"
+                            maxLength={30}
+                            defaultValue={client.inscricao_estadual ?? ""}
+                          />
+                        </label>
+                        {canManage && (
+                          <label className="field">
+                            <span>Desconto padrão (%)</span>
+                            <input
+                              name="default_discount_pct"
+                              inputMode="decimal"
+                              defaultValue={String(client.default_discount_pct ?? 0).replace(".", ",")}
+                            />
+                          </label>
+                        )}
+                        <label className="field span-all">
+                          <span>Ponto de referência</span>
+                          <input
+                            name="ponto_referencia"
+                            maxLength={200}
+                            defaultValue={client.ponto_referencia ?? ""}
+                          />
+                        </label>
+                      </div>
+                    </details>
                     <div className="span-all">
                       <button type="submit" className="btn btn-primary btn-sm">
                         Salvar alterações
