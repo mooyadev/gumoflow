@@ -43,7 +43,7 @@ export default async function CatalogPage({ searchParams }) {
   const costColumn = canEdit ? ", p.cost_cents" : "";
   const allProducts = await all(
     `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.min_stock, p.active,
-            p.image_url${costColumn},
+            p.sku, p.marca, p.ncm, p.image_url${costColumn},
             CASE WHEN pi.product_id IS NOT NULL THEN 1 ELSE 0 END AS has_image,
             pi.updated_at AS image_updated_at
        FROM products p
@@ -70,6 +70,8 @@ export default async function CatalogPage({ searchParams }) {
       !qLower ||
       String(p.name || "").toLowerCase().includes(qLower) ||
       String(p.code || "").toLowerCase().includes(qLower) ||
+      String(p.sku || "").toLowerCase().includes(qLower) ||
+      String(p.marca || "").toLowerCase().includes(qLower) ||
       String(p.category || "").toLowerCase().includes(qLower);
     return matchStock && matchQuery;
   });
@@ -249,6 +251,23 @@ export default async function CatalogPage({ searchParams }) {
               <span>Estoque mínimo</span>
               <input name="min_stock" inputMode="numeric" placeholder="0" />
             </label>
+            <details className="gf-secondary span-all">
+              <summary>Dados comerciais e fiscais (opcional)</summary>
+              <div className="form-grid">
+                <label className="field">
+                  <span>Marca</span>
+                  <input name="marca" maxLength={80} placeholder="Ex.: Tramontina" />
+                </label>
+                <label className="field">
+                  <span>SKU</span>
+                  <input name="sku" maxLength={60} placeholder="Código do fornecedor" />
+                </label>
+                <label className="field">
+                  <span>NCM</span>
+                  <input name="ncm" maxLength={10} inputMode="numeric" placeholder="0000.00.00" />
+                </label>
+              </div>
+            </details>
             <div className="span-all">
               <button type="submit" className="btn btn-primary">
                 Criar produto
@@ -307,6 +326,7 @@ export default async function CatalogPage({ searchParams }) {
                   </div>
 
                   <h3 className="gf-item-title">{product.name}</h3>
+                  {product.marca && <span className="muted small">{product.marca}</span>}
 
                   <div className="gf-price-row">
                     <span className="gf-item-price">{brl(product.price_cents)}</span>
@@ -380,6 +400,28 @@ export default async function CatalogPage({ searchParams }) {
                               defaultValue={product.min_stock}
                             />
                           </label>
+                          <details className="gf-secondary span-all">
+                            <summary>Dados comerciais e fiscais</summary>
+                            <div className="form-grid">
+                              <label className="field">
+                                <span>Marca</span>
+                                <input name="marca" maxLength={80} defaultValue={product.marca ?? ""} />
+                              </label>
+                              <label className="field">
+                                <span>SKU</span>
+                                <input name="sku" maxLength={60} defaultValue={product.sku ?? ""} />
+                              </label>
+                              <label className="field">
+                                <span>NCM</span>
+                                <input
+                                  name="ncm"
+                                  maxLength={10}
+                                  inputMode="numeric"
+                                  defaultValue={product.ncm ?? ""}
+                                />
+                              </label>
+                            </div>
+                          </details>
                           <label className="field checkbox span-all">
                             <input type="checkbox" name="active" value="1" defaultChecked />
                             <span>Produto ativo</span>

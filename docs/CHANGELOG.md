@@ -9,8 +9,28 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 ### Adicionado
 - **`GET /api/cnpj/[cnpj]`:** `lib/cnpj-lookup.js` sincronizado com o Gumô Núcleo — novos campos aditivos `contato_sugerido`, `email_sugerido` e `telefone_sugerido`.
 - **`/clientes`:** o telefone da Receita deixa de ser autopreenchido; aparece como sugestão com o aviso "Dados da Receita — confirme se não é o contato do contador." e o botão "Usar este contato".
-- **`POST /api/cnpj/[cnpj]/google-places` (autenticado):** botão "Buscar telefone comercial (Google Maps)" via Google Places API (New) Text Search, só sob demanda. Secret `GOOGLE_PLACES_API_KEY`; trava global de 30 consultas/dia em D1 (`google_places_daily_quota`, só dia + contador); resultado nunca gravado (`Cache-Control: no-store`) e exibido com "Fonte: Google Maps" (`lib/google-places.js`, ADR-013).
+- **`POST /api/cnpj/[cnpj]/google-places` (autenticado):** botão "Buscar telefone comercial (Google Maps)" via Google Places API (New) Text Search, só sob demanda. Secret `GOOGLE_PLACES_API_KEY`; trava global de 30 consultas/dia em D1 (`google_places_daily_quota`, só dia + contador); resultado nunca gravado (`Cache-Control: no-store`) e exibido com "Fonte: Google Maps" (`lib/google-places.js`, ADR-014).
 - Testes em `tests/google-places.test.mjs` e `tests/cnpj.test.mjs`.
+
+## [1.12.0] — Tabela de preço por cliente (B2B) e dados comerciais/fiscais
+
+### Adicionado
+- **Preços especiais por cliente (`cliente_produto_precos`):** regra por (empresa, cliente, produto) com `pricing_mode` `fixed` (preço fixo em centavos) ou `discount_pct` (% sobre o catálogo), índice único `(company_id, cliente_id, produto_id)` e `CHECK` de modo/faixa. Nova ficha **`/clientes/[id]`** com a seção **"Preços Especiais"**: busca rápida de produto (nome, código ou SKU), escolha entre "Preço fixo (R$)" e "Desconto (%)", prévia do preço final e remoção com confirmação. Só o dono grava/remove.
+- **Precedência estrita no orçamento/pedido (`lib/pricing.js` → `resolveUnitPrice`):** 1º regra do produto para o cliente → 2º `default_discount_pct` do cliente sobre o catálogo → 3º preço do catálogo. O preço é sempre resolvido no servidor (`lib/order-workflow.js`); a tela só mostra a prévia.
+- **Edição pontual na linha do pedido:** o dono ajusta preço unitário (R$) ou desconto (%) de um item sem alterar o catálogo nem a regra salva do cliente ("Voltar ao automático" desfaz). Vendedor não edita preço: o servidor ignora qualquer preço enviado sem permissão e, ao editar um pedido, preserva o preço que o dono ajustou.
+- **Badge discreto de origem do preço** na linha do pedido e no detalhe interno: "Preço fixo", "Desc. cliente", "Editado no pedido" ou "Catálogo" (tooltip com preço de catálogo e % efetivo). Link público e PDF do cliente não mostram a origem.
+- **Cliente:** `default_discount_pct` (só o dono define), `inscricao_estadual` e `ponto_referencia` em bloco expansível "Dados fiscais e comerciais".
+- **Produto:** `sku`, `marca` e `ncm` (normalizado como `0000.00.00`) em bloco expansível "Dados comerciais e fiscais"; busca do catálogo também por SKU e marca. A unidade comercial continua em `products.unit` (padrão `un`).
+- **Item do pedido:** `price_source`, `list_price_cents` (catálogo no momento) e `discount_pct` efetivo; duplicar pedido preserva esses dados.
+
+### Alterado
+- `SCHEMA_VERSION = 6` (`migrateV6`, idempotente, colunas checadas em `sqlite_master`, sem pragma). Bancos v3/v4/v5 rodam só os passos incrementais.
+- `updateProduct` passa a filtrar também por `company_id`.
+- Exclusão de login (`lib/user-deletion.js`) apaga os preços especiais das empresas removidas.
+- Versão sincronizada para `1.12.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Testes em `tests/client-pricing.test.mjs` (precedência, edição pontual com/sem permissão, índice único, migração v5→v6 e isolamento multi-empresa).
+
+---
 
 ## [1.11.0] — Provisionamento: várias empresas para o mesmo e-mail de dono
 

@@ -1,10 +1,128 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { brl } from "@/lib/format";
 import { photoUrl } from "@/lib/photo";
-import { createClientQuick, createOrder, updateOrder } from "../actions";
+import {
+  normalizeOverride,
+  normalizePct,
+  parseMoneyToCents,
+  priceSourceLabel,
+  resolveUnitPrice,
+} from "@/lib/pricing";
+import { createClientQuick, createOrder, getClientPricing, updateOrder } from "../actions";
+
+const EMPTY_PRICING = { clientId: 0, defaultDiscountPct: 0, rules: {} };
+
+function pctLabel(pct) {
+  return `${Number(pct || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+}
+
+function centsToInput(cents) {
+  return (Number(cents || 0) / 100).toFixed(2).replace(".", ",");
+}
+
+/** Preço da linha seguindo a precedência oficial (prévia; o servidor recalcula ao salvar). */
+function priceFor(item, pricing) {
+  return resolveUnitPrice({
+    basePriceCents: item.base_price_cents,
+    rule: pricing.rules?.[item.id] ?? null,
+    clientDefaultDiscountPct: pricing.defaultDiscountPct,
+    override: item.override,
+  });
+}
+
+function PriceBadge({ resolved }) {
+  const detail =
+    resolved.source === "catalog"
+      ? "Preço base do catálogo"
+      : `Catálogo ${brl(resolved.basePriceCents)}${
+          resolved.discountPct > 0 ? ` · desconto ${pctLabel(resolved.discountPct)}` : ""
+        }`;
+  return (
+    <span className={`gf-price-badge is-${resolved.source}`} title={detail}>
+      {priceSourceLabel(resolved.source)}
+    </span>
+  );
+}
+
+function LinePriceEditor({ item, resolved, onApply, onReset, onClose }) {
+  const startMode = item.override?.mode === "discount_pct" ? "discount_pct" : "price";
+  const [mode, setMode] = useState(startMode);
+  const [value, setValue] = useState(
+    startMode === "discount_pct"
+      ? String(item.override.pct).replace(".", ",")
+      : centsToInput(resolved.priceCents),
+  );
+  const [error, setError] = useState("");
+
+  function apply() {
+    const override =
+      mode === "price"
+        ? normalizeOverride({ mode: "price", priceCents: parseMoneyToCents(value) })
+        : normalizeOverride({ mode: "discount_pct", pct: normalizePct(value) });
+    if (!override) {
+      setError(mode === "price" ? "Informe um preço válido." : "Informe um desconto de 0 a 100%.");
+      return;
+    }
+    onApply(override);
+  }
+
+  return (
+    <div className="gf-line-price-editor" role="group" aria-label={`Ajustar preço de ${item.name}`}>
+      <div className="gf-seg" role="radiogroup" aria-label="Tipo de ajuste">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={mode === "price"}
+          className={mode === "price" ? "is-active" : ""}
+          onClick={() => setMode("price")}
+        >
+          Preço (R$)
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={mode === "discount_pct"}
+          className={mode === "discount_pct" ? "is-active" : ""}
+          onClick={() => setMode("discount_pct")}
+        >
+          Desconto (%)
+        </button>
+      </div>
+      <input
+        inputMode="decimal"
+        className="mono"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            apply();
+          }
+        }}
+        aria-label={mode === "price" ? "Preço unitário em reais" : "Desconto em porcentagem"}
+        placeholder={mode === "price" ? "0,00" : "0"}
+      />
+      <button type="button" className="btn btn-sm btn-primary" onClick={apply}>
+        Aplicar
+      </button>
+      {item.override && (
+        <button type="button" className="btn btn-sm" onClick={onReset}>
+          Voltar ao automático
+        </button>
+      )}
+      <button type="button" className="btn btn-sm btn-ghost" onClick={onClose}>
+        Fechar
+      </button>
+      {error && <p className="alert small gf-line-price-error">{error}</p>}
+      <p className="muted small gf-line-price-hint">
+        Vale só para este pedido. O catálogo e a tabela do cliente não mudam.
+      </p>
+    </div>
+  );
+}
 
 const EMPTY_CLIENT = { name: "", phone: "", document: "", address: "" };
 
@@ -19,6 +137,7 @@ export default function NewOrderForm({
   products,
   order = null,
   showMargin = false,
+  canEditPrice = false,
 }) {
   const router = useRouter();
   const editing = Boolean(order);
@@ -32,6 +151,33 @@ export default function NewOrderForm({
   const [clientError, setClientError] = useState("");
   const [clientPending, startClientTransition] = useTransition();
   const [clientDone, setClientDone] = useState("");
+  const [pricing, setPricing] = useState(EMPTY_PRICING);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [editingPriceId, setEditingPriceId] = useState(null);
+
+  // Troca de cliente: carrega a tabela de preço dele e recalcula as linhas automáticas.
+  useEffect(() => {
+    const id = Number(clientId) || 0;
+    if (!id) {
+      setPricing(EMPTY_PRICING);
+      return undefined;
+    }
+    let cancelled = false;
+    setPricingLoading(true);
+    getClientPricing(id)
+      .then((result) => {
+        if (!cancelled) setPricing(result ?? EMPTY_PRICING);
+      })
+      .catch(() => {
+        if (!cancelled) setPricing(EMPTY_PRICING);
+      })
+      .finally(() => {
+        if (!cancelled) setPricingLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clientId]);
 
   const results = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -46,7 +192,13 @@ export default function NewOrderForm({
       .slice(0, 6);
   }, [query, products]);
 
-  const total = items.reduce((sum, item) => sum + item.price_cents * item.quantity, 0);
+  const pricedItems = useMemo(
+    () => items.map((item) => ({ ...item, resolved: priceFor(item, pricing) })),
+    [items, pricing],
+  );
+  const total = pricedItems.reduce((sum, item) => sum + item.resolved.priceCents * item.quantity, 0);
+  const catalogTotal = pricedItems.reduce((sum, item) => sum + item.resolved.basePriceCents * item.quantity, 0);
+  const savings = Math.max(0, catalogTotal - total);
   const marginInfo = useMemo(() => {
     if (!showMargin || items.length === 0 || total <= 0) return null;
     const costedCount = items.filter((item) => Number(item.cost_cents || 0) > 0).length;
@@ -60,6 +212,11 @@ export default function NewOrderForm({
     return { costCents, profitCents, pct, costedCount, totalCount: items.length };
   }, [showMargin, items, total]);
 
+  function setOverride(id, override) {
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, override } : item)));
+    setEditingPriceId(null);
+  }
+
   function addItem(product) {
     setItems((current) => {
       const found = current.find((item) => item.id === product.id);
@@ -68,7 +225,7 @@ export default function NewOrderForm({
           item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
         );
       }
-      return [...current, { ...product, quantity: 1 }];
+      return [...current, { ...product, base_price_cents: product.price_cents, override: null, quantity: 1 }];
     });
     setQuery("");
   }
@@ -110,7 +267,11 @@ export default function NewOrderForm({
     startTransition(async () => {
       const payload = {
         clientId: Number(clientId) || 0,
-        items: items.map((item) => ({ productId: item.id, quantity: item.quantity })),
+        items: items.map((item) => ({
+          productId: item.id,
+          quantity: item.quantity,
+          ...(canEditPrice && item.override ? { override: item.override } : {}),
+        })),
       };
       const result = editing ? await updateOrder(order.id, payload) : await createOrder(payload);
       if (result.ok) router.push(`/pedidos/${result.id}`);
@@ -146,7 +307,19 @@ export default function NewOrderForm({
                     </small>
                   </span>
                   <span className="search-right">
-                    <strong>{brl(product.price_cents)}</strong>
+                    {(() => {
+                      const preview = priceFor(
+                        { id: product.id, base_price_cents: product.price_cents, override: null },
+                        pricing,
+                      );
+                      return preview.source === "catalog" ? (
+                        <strong>{brl(product.price_cents)}</strong>
+                      ) : (
+                        <strong title={`Catálogo ${brl(product.price_cents)}`}>
+                          {brl(preview.priceCents)}
+                        </strong>
+                      );
+                    })()}
                     <small className="muted">estoque {product.stock}</small>
                   </span>
                 </button>
@@ -159,14 +332,48 @@ export default function NewOrderForm({
           <p className="empty-note">Nenhum item ainda. Busque um produto acima.</p>
         ) : (
           <div className="items">
-            {items.map((item) => (
-              <div key={item.id} className="item">
+            {pricedItems.map((item) => (
+              <div key={item.id} className="item gf-order-line">
                 <Thumb product={item} className="thumb item-thumb" />
                 <div className="item-main">
                   <strong>{item.name}</strong>
-                  <span className="muted small">
-                    {item.code} · {brl(item.price_cents)} / {item.unit} · estoque {item.stock}
+                  <span className="muted small gf-line-meta">
+                    <span>{item.code}</span>
+                    <span aria-hidden="true">·</span>
+                    {item.resolved.priceCents !== item.resolved.basePriceCents && (
+                      <s className="gf-line-base" aria-label={`Preço do catálogo ${brl(item.resolved.basePriceCents)}`}>
+                        {brl(item.resolved.basePriceCents)}
+                      </s>
+                    )}
+                    <span className="mono gf-line-price">
+                      {brl(item.resolved.priceCents)} / {item.unit}
+                    </span>
+                    {item.resolved.discountPct > 0 && (
+                      <span className="gf-line-discount">−{pctLabel(item.resolved.discountPct)}</span>
+                    )}
+                    <PriceBadge resolved={item.resolved} />
+                    <span aria-hidden="true">·</span>
+                    <span>estoque {item.stock}</span>
                   </span>
+                  {canEditPrice && editingPriceId !== item.id && (
+                    <button
+                      type="button"
+                      className="gf-link-btn small"
+                      onClick={() => setEditingPriceId(item.id)}
+                      aria-label={`Ajustar preço de ${item.name}`}
+                    >
+                      Ajustar preço
+                    </button>
+                  )}
+                  {canEditPrice && editingPriceId === item.id && (
+                    <LinePriceEditor
+                      item={item}
+                      resolved={item.resolved}
+                      onApply={(override) => setOverride(item.id, override)}
+                      onReset={() => setOverride(item.id, null)}
+                      onClose={() => setEditingPriceId(null)}
+                    />
+                  )}
                 </div>
                 <div className="qty">
                   <button
@@ -190,7 +397,7 @@ export default function NewOrderForm({
                     +
                   </button>
                 </div>
-                <div className="item-total">{brl(item.price_cents * item.quantity)}</div>
+                <div className="item-total">{brl(item.resolved.priceCents * item.quantity)}</div>
                 <button
                   type="button"
                   className="icon-btn"
@@ -272,10 +479,29 @@ export default function NewOrderForm({
         </details>
         {clientDone && <p className="ok small">{clientDone}</p>}
 
+        {clientId && (pricing.defaultDiscountPct > 0 || Object.keys(pricing.rules || {}).length > 0) && (
+          <p className="gf-pricing-note small" aria-live="polite">
+            Tabela do cliente aplicada
+            {pricing.defaultDiscountPct > 0 ? ` · desconto padrão ${pctLabel(pricing.defaultDiscountPct)}` : ""}
+            {Object.keys(pricing.rules || {}).length > 0
+              ? ` · ${Object.keys(pricing.rules).length} ${
+                  Object.keys(pricing.rules).length === 1 ? "preço especial" : "preços especiais"
+                }`
+              : ""}
+          </p>
+        )}
+        {pricingLoading && <p className="muted small">Carregando preços do cliente…</p>}
+
         <div className="summary-line">
           <span className="muted">Itens</span>
           <span>{items.length}</span>
         </div>
+        {savings > 0 && (
+          <div className="summary-line">
+            <span className="muted">Descontos</span>
+            <span className="mono">−{brl(savings)}</span>
+          </div>
+        )}
         <div className="summary-total">
           <span>Total</span>
           <strong>{brl(total)}</strong>

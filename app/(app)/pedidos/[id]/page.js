@@ -6,6 +6,7 @@ import { requireCompany } from "@/lib/company";
 import { all, get } from "@/lib/db";
 import { brl, formatDate, formatDateTime, orderNumber } from "@/lib/format";
 import { photoUrl } from "@/lib/photo";
+import { priceSourceLabel } from "@/lib/pricing";
 import { nextStatus, STATUS } from "@/lib/status";
 import { SHARE_LINK_ACTIVE_SQL, SHARE_LINK_TTL_DAYS } from "@/lib/share-link";
 import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
@@ -232,7 +233,17 @@ export default async function OrderPage({ params, searchParams }) {
                     <td className="right">
                       {item.quantity} {item.unit}
                     </td>
-                    <td className="right muted">{brl(item.unit_price_cents)}</td>
+                    <td className="right muted">
+                      {brl(item.unit_price_cents)}
+                      {item.price_source && item.price_source !== "catalog" && (
+                        <>
+                          {" "}
+                          <span className={`gf-price-badge is-${item.price_source}`}>
+                            {priceSourceLabel(item.price_source)}
+                          </span>
+                        </>
+                      )}
+                    </td>
                     <td className="right strong">{brl(item.unit_price_cents * item.quantity)}</td>
                   </tr>
                   );
@@ -255,6 +266,14 @@ export default async function OrderPage({ params, searchParams }) {
                   <strong>{item.description}</strong>
                   <span className="muted small">
                     {item.quantity} {item.unit} × {brl(item.unit_price_cents)}
+                    {item.price_source && item.price_source !== "catalog" && (
+                      <>
+                        {" "}
+                        <span className={`gf-price-badge is-${item.price_source}`}>
+                          {priceSourceLabel(item.price_source)}
+                        </span>
+                      </>
+                    )}
                   </span>
                 </div>
                 <div className="item-total">{brl(item.unit_price_cents * item.quantity)}</div>

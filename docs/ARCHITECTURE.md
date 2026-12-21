@@ -33,7 +33,8 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 - `/pedidos` — Lista operacional de orçamentos/pedidos com filtro, busca, avanço rápido de status, duplicação e alerta de orçamento parado (`app/(app)/pedidos/`).
 - `/pedidos/novo` e `/pedidos/[id]` — Criação, edição, histórico e exportação de PDF (`/pedidos/[id]/pdf`) com logo da empresa, fotos e QR Code Pix.
 - `/catalogo` — Catálogo de produtos com SKU, custo/margem (visível para dono), controle de estoque mínimo, foto do produto (`/produtos/[id]/foto`) e padronização de foto via IA (`POST /api/produtos/padronizar-foto`).
-- `/clientes` — Cadastro de clientes com ativação/desativação e disparo rápido para WhatsApp (`lib/whatsapp.js`).
+- `/clientes` — Cadastro de clientes com ativação/desativação, dados fiscais em bloco expansível (IE, ponto de referência) e disparo rápido para WhatsApp (`lib/whatsapp.js`).
+- `/clientes/[id]` — Ficha do cliente com **Preços Especiais** (preço fixo ou % por produto, `lib/pricing.js`) e desconto padrão sobre o catálogo.
 - `/relatorios` — Métricas de faturamento, ticket médio, taxa de conversão e exportação CSV (`/relatorios/export`).
 - `/importar` — Importação em lote via CSV com download de modelo (`/importar/modelo`).
 - `/conta` — Dados e logo da empresa (`/empresa/logo`), configuração Pix DICT com teste ao vivo (`pix-form.js`), personalização de tema WCAG AA (`theme-form.js`), chave de recuperação (`recovery-form.js`) e backup JSON (`/conta/backup`).
@@ -55,10 +56,11 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 
 ## 4. Modelo de Dados (Cloudflare D1 — `lib/db.js`)
 
-O schema é versionado em `app_meta` (`schema_version = 4`) e inspecionado via `sqlite_master` (**zero uso de `PRAGMA `**), com cache por isolate do Worker (`schemaReady` / `schemaPromise`):
+O schema é versionado em `app_meta` (`schema_version = 6`) e inspecionado via `sqlite_master` (**zero uso de `PRAGMA `**), com cache por isolate do Worker (`schemaReady` / `schemaPromise`):
 
 - **Acesso & Multi-tenant:** `users` (com `password_hash`, `auth_provider`, `password_updated_at`, `active`), `password_reset_tokens` (apenas `token_hash` SHA-256, validade 1h/48h e uso único `used_at`), `sessions` (`token` = hash SHA-256 do token do cookie), `auth_rate_limits` (chaves por e-mail+IP, e-mail e IP, janela de 15 min), `companies`, `company_users`, `invites`, `app_meta`.
-- **Operação comercial:** `clients`, `products`, `product_images`, `orders`, `order_items`, `stock_movements`.
+- **Operação comercial:** `clients` (com `default_discount_pct`, `inscricao_estadual`, `ponto_referencia`), `products` (com `sku`, `marca`, `ncm`; unidade em `unit`), `product_images`, `orders`, `order_items` (com `price_source`, `list_price_cents`, `discount_pct`), `stock_movements`, `cliente_produto_precos` (preço especial por cliente+produto, único por `company_id, cliente_id, produto_id`).
+- **Preço do item (`lib/pricing.js`):** edição pontual do dono → regra do produto para o cliente (fixo/desconto) → desconto padrão do cliente → catálogo. Resolvido no servidor em `lib/order-workflow.js`; a tela só faz a prévia.
 - **Gumô IA (Add-on Pro):** `ai_usage_logs` (controle de cota mensal por `user_email` e `month_key` no fuso `America/Sao_Paulo`).
 
 Todas as operações de catálogo, clientes, pedidos e snapshot da IA aplicam isolamento estrito por `company_id`.
