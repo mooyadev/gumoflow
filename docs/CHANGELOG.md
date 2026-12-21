@@ -4,6 +4,16 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [Não lançado] — Contato da Receita e telefone comercial pelo Google Maps
+
+### Adicionado
+- **`GET /api/cnpj/[cnpj]`:** `lib/cnpj-lookup.js` sincronizado com o Gumô Núcleo — novos campos aditivos `contato_sugerido`, `email_sugerido` e `telefone_sugerido`.
+- **`/clientes`:** o telefone da Receita deixa de ser autopreenchido; aparece como sugestão com o aviso "Dados da Receita — confirme se não é o contato do contador." e o botão "Usar este contato".
+- **`POST /api/cnpj/[cnpj]/google-places` (autenticado):** botão "Buscar telefone comercial (Google Maps)" via Google Places API (New) Text Search, só sob demanda. Secret `GOOGLE_PLACES_API_KEY`; trava global de 30 consultas/dia em D1 (`google_places_daily_quota`, só dia + contador); resultado nunca gravado (`Cache-Control: no-store`) e exibido com "Fonte: Google Maps" (`lib/google-places.js`, ADR-014).
+- Testes em `tests/google-places.test.mjs` e `tests/cnpj.test.mjs`.
+
+---
+
 ## [1.13.0] — Atacado por quantidade e embalagem (caixa fechada / pedido mínimo)
 
 ### Adicionado
@@ -14,7 +24,7 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 - **Cadastro do produto:** seção colapsável **"Atacado e Embalagem"** com pedido mínimo, múltiplo da embalagem e 3 faixas sugeridas (+ Faixa, até 10), mostrando o % sobre o catálogo. Selos "Atacado a partir de N" e "Caixa c/ N" no card do catálogo.
 
 ### Alterado
-- `SCHEMA_VERSION = 7` (`migrateV7`, idempotente, `sqlite_master`). Bancos v3–v6 rodam só os passos incrementais.
+- `SCHEMA_VERSION = 7` (`migrateV7`, idempotente, `sqlite_master`). Bancos v3–v6 rodam só os passos incrementais. Decisão registrada no ADR-015.
 - `loadCompanyProducts` traz as faixas na mesma consulta (sem N+1).
 - Exclusão de login apaga as faixas das empresas removidas.
 - Versão sincronizada para `1.13.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.

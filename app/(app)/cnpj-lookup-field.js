@@ -26,9 +26,19 @@ const SOURCE_LABELS = { brasilapi: "BrasilAPI", minhareceita: "Minha Receita", c
  * Formulários não controlados: os campos são lidos/escritos pelo atributo `name`
  * dentro do mesmo <form>. Formulários controlados: passe `readValues` e `applyValues`.
  *
+ * Contato da Receita (`email_sugerido` / `telefone_sugerido`): com `contactFields`
+ * ({ email: "campo", phone: "campo" }) aparece como sugestão com o aviso "Dados da Receita —
+ * confirme se não é o contato do contador." e o botão "Usar este contato" — nunca é
+ * autopreenchido.
+ *
+ * Google Maps (`googlePlaces`): botão secundário "Buscar telefone comercial (Google Maps)",
+ * só sob demanda, via POST /api/cnpj/[cnpj]/google-places. O resultado fica apenas no estado
+ * desta tela (não é gravado nem copiado para o formulário automaticamente) e sempre exibe
+ * "Fonte: Google Maps" abaixo.
+ *
  * Props: id, name, defaultValue | value + onValueChange, allowCpf (campo CPF/CNPJ),
  * buildFields(data) → { campo: valor }, fieldLabels, readValues, applyValues,
- * inputClassName, placeholder, required, disabled.
+ * contactFields, googlePlaces, inputClassName, placeholder, required, disabled.
  */
 export function CnpjLookupField({
   id,
@@ -41,6 +51,8 @@ export function CnpjLookupField({
   fieldLabels = {},
   readValues,
   applyValues,
+  contactFields,
+  googlePlaces = false,
   inputClassName = "",
   placeholder,
   required = false,
@@ -56,6 +68,10 @@ export function CnpjLookupField({
   const current = controlled ? mask(value) : inner;
 
   const [state, setState] = useState({ phase: "idle" });
+  const [contactUsed, setContactUsed] = useState(false);
+  const [places, setPlaces] = useState({ phase: "idle" });
+  const [copied, setCopied] = useState(false);
+  const placesAbortRef = useRef(null);
   const inputRef = useRef(null);
   const abortRef = useRef(null);
   const lastLookupRef = useRef(cleanCnpj(defaultValue || value || ""));
@@ -103,6 +119,10 @@ export function CnpjLookupField({
       const controller = new AbortController();
       abortRef.current = controller;
       lastLookupRef.current = digits;
+      placesAbortRef.current?.abort();
+      setPlaces({ phase: "idle" });
+      setContactUsed(false);
+      setCopied(false);
       setState({ phase: "loading" });
       try {
         const res = await fetch(`/api/cnpj/${digits}`, {
@@ -143,8 +163,46 @@ export function CnpjLookupField({
     [readForm, writeForm]
   );
 
+  const searchPlaces = useCallback(async (rawDigits) => {
+    const digits = cleanCnpj(rawDigits);
+    if (digits.length !== 14) return;
+    placesAbortRef.current?.abort();
+    const controller = new AbortController();
+    placesAbortRef.current = controller;
+    setCopied(false);
+    setPlaces({ phase: "loading" });
+    try {
+      const res = await fetch(`/api/cnpj/${digits}/google-places`, {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      });
+      const payload = await res.json().catch(() => null);
+      if (controller.signal.aborted) return;
+      if (!res.ok || !payload?.ok) {
+        setPlaces({
+          phase: res.status === 429 ? "limit" : "error",
+          message: payload?.error || "Não foi possível buscar no Google Maps agora.",
+        });
+        return;
+      }
+      setPlaces({
+        phase: payload.data?.telefone ? "found" : "empty",
+        data: payload.data,
+        attribution: payload.attribution || "Fonte: Google Maps",
+        quota: payload.quota,
+      });
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+      setPlaces({ phase: "error", message: "Não foi possível buscar no Google Maps agora." });
+    }
+  }, []);
+
   useEffect(() => () => {
     abortRef.current?.abort();
+    placesAbortRef.current?.abort();
     clearTimeout(timerRef.current);
   }, []);
 
@@ -156,6 +214,10 @@ export function CnpjLookupField({
     clearTimeout(timerRef.current);
     if (digits.length < 14) {
       if (state.phase !== "idle" && state.phase !== "loading") setState({ phase: "idle" });
+      if (places.phase !== "idle") {
+        placesAbortRef.current?.abort();
+        setPlaces({ phase: "idle" });
+      }
       if (digits.length !== lastLookupRef.current.length) lastLookupRef.current = "";
       return;
     }
@@ -170,6 +232,10 @@ export function CnpjLookupField({
   const digits = cleanCnpj(current);
   const canSearch = digits.length === 14 && !disabled;
   const conflicts = state.phase === "found" ? Object.entries(state.conflicts || {}) : [];
+  const contact =
+    state.phase === "found" && contactFields
+      ? buildContactSuggestion(state.data, contactFields)
+      : null;
 
   return (
     <div className="cnpj-lookup">
@@ -257,6 +323,95 @@ export function CnpjLookupField({
           )}
         </div>
       )}
+
+      {contact && (
+        <div className="cnpj-contact-suggestion">
+          <span className="cnpj-contact-values mono">
+            {[contact.values.email, contact.values.phone].filter(Boolean).join(" · ")}
+          </span>
+          <small className="cnpj-contact-hint">Dados da Receita — confirme se não é o contato do contador.</small>
+          <button
+            type="button"
+            className="cnpj-lookup-apply"
+            disabled={contactUsed}
+            onClick={() => {
+              writeForm(contact.fill);
+              setContactUsed(true);
+            }}
+          >
+            {contactUsed ? "Contato aplicado" : "Usar este contato"}
+          </button>
+        </div>
+      )}
+
+      {googlePlaces && state.phase === "found" && (
+        <div className="cnpj-places">
+          <button
+            type="button"
+            className="cnpj-places-btn"
+            onClick={() => searchPlaces(digits)}
+            disabled={places.phase === "loading" || places.phase === "limit"}
+          >
+            {places.phase === "loading" ? <span className="cnpj-spinner" aria-hidden="true" /> : null}
+            <span>{places.phase === "loading" ? "Buscando no Google Maps…" : "Buscar telefone comercial (Google Maps)"}</span>
+          </button>
+          {places.phase !== "idle" && places.phase !== "loading" && (
+            <div className={`cnpj-places-result is-${places.phase}`} role="status" aria-live="polite">
+              {places.phase === "found" && (
+                <>
+                  <span className="cnpj-places-name">{places.data.nome}</span>
+                  <span className="cnpj-places-phone mono">
+                    <a href={`tel:${String(places.data.telefone_internacional || places.data.telefone).replace(/[^\d+]/g, "")}`}>
+                      {places.data.telefone}
+                    </a>
+                    <button
+                      type="button"
+                      className="cnpj-lookup-apply"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(places.data.telefone).then(
+                          () => setCopied(true),
+                          () => setCopied(false)
+                        );
+                      }}
+                    >
+                      {copied ? "Copiado" : "Copiar"}
+                    </button>
+                  </span>
+                  {places.data.endereco && <small>{places.data.endereco}</small>}
+                </>
+              )}
+              {places.phase === "empty" && <span>Nenhum telefone comercial encontrado no Google Maps.</span>}
+              {(places.phase === "error" || places.phase === "limit") && <span>{places.message}</span>}
+              {(places.phase === "found" || places.phase === "empty") && (
+                <small className="cnpj-places-attribution">
+                  {places.data?.google_maps_uri ? (
+                    <a href={places.data.google_maps_uri} target="_blank" rel="noopener noreferrer">
+                      {places.attribution}
+                    </a>
+                  ) : (
+                    places.attribution
+                  )}
+                </small>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
+}
+
+/**
+ * Sugestão de contato da Receita (`email_sugerido`/`telefone_sugerido`, com fallback para
+ * `email`/`telefone` de respostas em cache anteriores). Retorna null sem dados.
+ */
+function buildContactSuggestion(data, contactFields) {
+  const values = {
+    email: String(data?.email_sugerido ?? data?.email ?? "").trim(),
+    phone: String(data?.telefone_sugerido ?? data?.telefone ?? "").trim(),
+  };
+  const fill = {};
+  if (values.email && contactFields.email) fill[contactFields.email] = values.email;
+  if (values.phone && contactFields.phone) fill[contactFields.phone] = values.phone;
+  return Object.keys(fill).length > 0 ? { values, fill } : null;
 }
