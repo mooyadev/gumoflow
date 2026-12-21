@@ -25,7 +25,7 @@ async function shrink(file) {
   return new File([blob], "logo.png", { type: "image/png" });
 }
 
-export default function CompanyForm({ id, name, cnpj = "", hasLogo, version }) {
+export default function CompanyForm({ id, name, cnpj = "", whatsapp = "", hasLogo, version }) {
   const router = useRouter();
   const inputRef = useRef(null);
   const [pending, startTransition] = useTransition();
@@ -102,6 +102,17 @@ export default function CompanyForm({ id, name, cnpj = "", hasLogo, version }) {
         <label className="field">
           <span>Nome da empresa</span>
           <input name="name" defaultValue={name} placeholder="Nome que aparece no painel" maxLength={80} />
+        </label>
+        <label className="field">
+          <span>WhatsApp da empresa (opcional)</span>
+          <input
+            name="whatsapp"
+            defaultValue={whatsapp}
+            inputMode="tel"
+            placeholder="(65) 99999-0000"
+            maxLength={20}
+          />
+          <small className="muted">Aparece na capa do catálogo em PDF.</small>
         </label>
         <div>
           <button type="submit" className="btn btn-primary">

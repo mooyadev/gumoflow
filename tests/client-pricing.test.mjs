@@ -186,7 +186,7 @@ test("helpers de dinheiro e percentual: centavos inteiros, vírgula brasileira",
 // ---------------------------------------------------------------------------
 test("migração v6: colunas, tabela e índice único criados só via sqlite_master", async () => {
   const db = await freshDb();
-  assert.equal(SCHEMA_VERSION, 11);
+  assert.equal(SCHEMA_VERSION, 12);
   assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, String(SCHEMA_VERSION));
   const sqlOf = (name) => String(one(db, "SELECT sql FROM sqlite_master WHERE name = ?", name)?.sql ?? "");
   for (const col of ["default_discount_pct", "inscricao_estadual", "ponto_referencia"]) {

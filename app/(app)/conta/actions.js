@@ -105,9 +105,16 @@ export async function saveCompany(formData) {
     if (taken) redirect("/conta?secao=empresa&erro=cnpj-em-uso");
   }
 
-  await run("UPDATE companies SET name = ?, cnpj = ?, updated_at = datetime('now') WHERE id = ?", [
+  // WhatsApp comercial (capa do catálogo): só dígitos, DDD + número.
+  const rawWhatsapp = String(formData.get("whatsapp") ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  if (rawWhatsapp && (rawWhatsapp.length < 10 || rawWhatsapp.length > 13)) {
+    redirect("/conta?secao=empresa&erro=whatsapp");
+  }
+
+  await run("UPDATE companies SET name = ?, cnpj = ?, whatsapp = ?, updated_at = datetime('now') WHERE id = ?", [
     name,
     cnpj || null,
+    rawWhatsapp || null,
     id,
   ]);
 

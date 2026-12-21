@@ -16,6 +16,8 @@ const nextConfig = {
     return [
       { source: "/p/:token", headers: PUBLIC_ORDER_HEADERS },
       { source: "/p/:token/:path*", headers: PUBLIC_ORDER_HEADERS },
+      // Link leve do catálogo (/c/[token]): mesmo cuidado com o token na URL.
+      { source: "/c/:token", headers: PUBLIC_ORDER_HEADERS },
     ];
   },
   allowedDevOrigins: [process.env.PREVIEW_HOST].filter(Boolean),

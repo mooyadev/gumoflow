@@ -244,7 +244,7 @@ test("formulário de faixas: ignora linhas vazias, ordena e recusa dados ruins",
 // ---------------------------------------------------------------------------
 test("migração v7: colunas de embalagem, tabela de faixas e índice único", async () => {
   const db = await freshDb();
-  assert.equal(SCHEMA_VERSION, 11);
+  assert.equal(SCHEMA_VERSION, 12);
   const products = String(one(db, "SELECT sql FROM sqlite_master WHERE name = 'products'").sql);
   assert.match(products, /\bmin_qty INTEGER NOT NULL DEFAULT 1/);
   assert.match(products, /\bpack_multiple INTEGER NOT NULL DEFAULT 1/);
