@@ -329,8 +329,15 @@ export default async function CatalogPage({ searchParams }) {
                 <div className="gf-item-body">
                   <div className="gf-item-meta-row">
                     <span className="badge badge-plain">{product.category || "Geral"}</span>
-                    <span className={`gf-stock-pill${low ? " is-low" : ""}`}>
-                      {product.stock} {product.unit || "un"}
+                    <span className="gf-stock-group">
+                      {low && (
+                        <span className="gf-low-badge" title={`Estoque mínimo: ${product.min_stock}`}>
+                          Estoque baixo
+                        </span>
+                      )}
+                      <span className={`gf-stock-pill${low ? " is-low" : ""}`}>
+                        {product.stock} {product.unit || "un"}
+                      </span>
                     </span>
                   </div>
 
@@ -366,9 +373,6 @@ export default async function CatalogPage({ searchParams }) {
                     )}
                   </div>
 
-                  {low && (
-                    <p className="gf-low-note">No estoque mínimo ({product.min_stock}).</p>
-                  )}
 
                   {canEdit && (
                     <details className="gf-manage">

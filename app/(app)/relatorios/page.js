@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { getCompanyRole } from "@/lib/roles";
-import { all } from "@/lib/db";
+import { all, getDB } from "@/lib/db";
+import { commissionByVendor } from "@/lib/receivables";
 import { brl } from "@/lib/format";
 import { STATUS } from "@/lib/status";
 
@@ -37,7 +38,8 @@ export default async function ReportsPage({ searchParams }) {
   const filter = days > 0 ? "AND o.created_at >= datetime('now', ?)" : "";
   const paramsSql = days > 0 ? [company.id, `-${days} days`] : [company.id];
 
-  const [totalsRows, topClients, topProducts, byStatus] = await Promise.all([
+  const db = await getDB();
+  const [totalsRows, topClients, topProducts, byStatus, commissions, lowStock] = await Promise.all([
     all(
       `SELECT COUNT(*) AS orders, COALESCE(SUM(o.total_cents), 0) AS total
          FROM orders o
@@ -72,7 +74,17 @@ export default async function ReportsPage({ searchParams }) {
         GROUP BY o.status`,
       paramsSql,
     ),
+    commissionByVendor(db, { companyId: company.id, sinceModifier: days > 0 ? `-${days} days` : null }),
+    all(
+      `SELECT id, name, code, unit, stock, min_stock
+         FROM products
+        WHERE company_id = ? AND active = 1 AND stock <= min_stock
+        ORDER BY (stock - min_stock) ASC, name
+        LIMIT 8`,
+      [company.id],
+    ),
   ]);
+  const commissionTotal = commissions.reduce((sum, row) => sum + row.comissaoCents, 0);
   const totals = totalsRows[0];
 
   const count = Number(totals?.orders ?? 0);
@@ -303,6 +315,84 @@ export default async function ReportsPage({ searchParams }) {
                       </td>
                       <td className="right muted gf-num">{row.orders}</td>
                       <td className="right gf-total-cell">{brl(row.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <div className="order-grid mt">
+        <section className="gf-table-card">
+          <div className="gf-table-head">
+            <h2>Comissão por vendedor</h2>
+            {commissionTotal > 0 && <span className="muted small mono">Total {brl(commissionTotal)}</span>}
+          </div>
+          {commissions.length === 0 ? (
+            <p className="muted small gf-table-empty">
+              Nenhum pedido confirmado com vendedor neste período. Informe o vendedor e a comissão no
+              orçamento.
+            </p>
+          ) : (
+            <div className="gf-table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Vendedor</th>
+                    <th className="right">Pedidos</th>
+                    <th className="right">Vendido</th>
+                    <th className="right">Comissão</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {commissions.map((row) => (
+                    <tr key={row.vendedor}>
+                      <td>
+                        <strong>{row.vendedor}</strong>
+                      </td>
+                      <td className="right muted gf-num">{row.pedidos}</td>
+                      <td className="right gf-num">{brl(row.baseCents)}</td>
+                      <td className="right gf-total-cell">{brl(row.comissaoCents)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="muted small gf-table-empty">Comissão sobre os itens (sem frete e serviços).</p>
+        </section>
+
+        <aside className="gf-table-card">
+          <div className="gf-table-head">
+            <h2>Estoque baixo</h2>
+            {lowStock.length > 0 && (
+              <Link href="/catalogo?filtro=baixo" className="gf-inline-link small">
+                Ver no catálogo
+              </Link>
+            )}
+          </div>
+          {lowStock.length === 0 ? (
+            <p className="muted small gf-table-empty">Nenhum produto no estoque mínimo.</p>
+          ) : (
+            <div className="gf-table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Produto</th>
+                    <th className="right">Estoque</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lowStock.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <strong>{row.name}</strong> <span className="gf-low-badge">Estoque baixo</span>
+                      </td>
+                      <td className="right gf-num">
+                        {row.stock} / mín. {row.min_stock} {row.unit || "un"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

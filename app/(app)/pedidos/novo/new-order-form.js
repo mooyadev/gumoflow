@@ -16,6 +16,13 @@ import {
   suggestedQuantity,
 } from "@/lib/pricing";
 import { defaultValidUntil, todayInSaoPaulo } from "@/lib/order-commercial";
+import {
+  DEFAULT_PAYMENT_TERMS,
+  MAX_SELLER_NAME,
+  PAYMENT_TERM_KEYS,
+  PAYMENT_TERMS,
+  paymentTermsSummary,
+} from "@/lib/payment-terms";
 import { createClientQuick, createOrder, getClientPricing, updateOrder } from "../actions";
 
 const EMPTY_PRICING = { clientId: 0, defaultDiscountPct: 0, rules: {} };
@@ -191,6 +198,7 @@ export default function NewOrderForm({
   order = null,
   showMargin = false,
   canEditPrice = false,
+  defaultSeller = "",
 }) {
   const router = useRouter();
   const editing = Boolean(order);
@@ -215,6 +223,14 @@ export default function NewOrderForm({
   const [observacoes, setObservacoes] = useState(order?.observacoes ?? "");
   const freteCents = freteInput.trim() ? parseMoneyToCents(freteInput) : 0;
   const servicosCents = servicosInput.trim() ? parseMoneyToCents(servicosInput) : 0;
+  // Condição de pagamento (chips), vendedor e comissão (v1.15.0).
+  const [paymentTerms, setPaymentTerms] = useState(order?.paymentTerms || DEFAULT_PAYMENT_TERMS);
+  const [vendedorNome, setVendedorNome] = useState(order ? order.vendedorNome ?? "" : defaultSeller);
+  const [comissaoInput, setComissaoInput] = useState(
+    order?.comissaoPct ? String(order.comissaoPct).replace(".", ",") : "",
+  );
+  const comissaoPct = comissaoInput.trim() ? Number(comissaoInput.trim().replace(",", ".")) : 0;
+  const comissaoInvalid = !Number.isFinite(comissaoPct) || comissaoPct < 0 || comissaoPct > 100;
   const extrasInvalid = freteCents === null || servicosCents === null;
   const [editingPriceId, setEditingPriceId] = useState(null);
 
@@ -340,10 +356,23 @@ export default function NewOrderForm({
       setError("Confira os valores de frete e serviços (use números, ex.: 45,00).");
       return;
     }
+    if (canEditPrice && comissaoInvalid) {
+      setError("A comissão deve ficar entre 0% e 100%.");
+      return;
+    }
     startTransition(async () => {
       const payload = {
         clientId: Number(clientId) || 0,
-        extras: { validUntil, freteCents, servicosCents, observacoes },
+        extras: {
+          validUntil,
+          freteCents,
+          servicosCents,
+          observacoes,
+          paymentTerms,
+          vendedorNome,
+          // Comissão é definida pelo dono; para os demais o servidor mantém a gravada.
+          ...(canEditPrice ? { comissaoPct } : {}),
+        },
         items: items.map((item) => ({
           productId: item.id,
           quantity: item.quantity,
@@ -587,6 +616,53 @@ export default function NewOrderForm({
             onChange={(event) => setValidUntil(event.target.value)}
           />
         </label>
+
+        <div className="field">
+          <span id="gf-terms-label">Condição de pagamento</span>
+          <div className="gf-terms-chips" role="radiogroup" aria-labelledby="gf-terms-label">
+            {PAYMENT_TERM_KEYS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={paymentTerms === key}
+                className={`gf-term-chip${paymentTerms === key ? " is-active" : ""}`}
+                onClick={() => setPaymentTerms(key)}
+              >
+                {PAYMENT_TERMS[key].chip}
+              </button>
+            ))}
+          </div>
+          <small className="muted">
+            {paymentTermsSummary(paymentTerms, total + (freteCents || 0) + (servicosCents || 0))}
+            {paymentTerms !== DEFAULT_PAYMENT_TERMS ? " · parcelas geradas ao confirmar o pedido" : ""}
+          </small>
+        </div>
+
+        <div className="form-grid">
+          <label className="field">
+            <span>Vendedor</span>
+            <input
+              value={vendedorNome}
+              maxLength={MAX_SELLER_NAME}
+              onChange={(event) => setVendedorNome(event.target.value)}
+              placeholder="Quem fez a venda"
+            />
+          </label>
+          {canEditPrice && (
+            <label className="field">
+              <span>Comissão (%)</span>
+              <input
+                inputMode="decimal"
+                className="mono"
+                value={comissaoInput}
+                onChange={(event) => setComissaoInput(event.target.value)}
+                placeholder="0"
+                aria-invalid={comissaoInvalid}
+              />
+            </label>
+          )}
+        </div>
 
         <details className="gf-secondary" open={Boolean(order?.freteCents || order?.servicosCents || order?.observacoes)}>
           <summary>Frete, serviços e observações</summary>

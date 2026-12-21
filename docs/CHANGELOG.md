@@ -4,6 +4,24 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.15.0] — Condições de pagamento, recebíveis, estoque baixo e comissão por vendedor
+
+### Adicionado
+- **Condição de pagamento em chips** no orçamento/pedido (À vista Pix, 30d, 30/60, 30/60/90, Fiado), com prévia das parcelas (`lib/payment-terms.js`). Escolha em 1 toque (Lei de Hick); padrão À vista Pix.
+- **Parcelas automáticas ao confirmar o pedido** (tela, "Converter em Pedido" ou aprovação pelo link público), com soma exata ao total — os centavos que sobram vão na última parcela (`lib/receivables.js`).
+- **Financeiro / Recebíveis** (`/financeiro`, só dono): filtros Pendentes, Vencendo hoje, Atrasadas e Pagas, totais por filtro e **"Marcar como pago" em 1 clique**; o mesmo botão aparece nas parcelas do pedido. Selo no menu com o que vence hoje ou está atrasado.
+- **Vendedor e comissão** por pedido (`vendedor_nome`, `comissao_pct`; comissão definida pelo dono) e **resumo de comissão por vendedor** no período em `/relatorios`.
+- **Estoque baixo:** selo discreto no card do catálogo e lista no painel de relatórios (`stock <= min_stock`).
+- **PDF comercial** mostra a condição de pagamento no bloco "Condições" (ex.: "30/60/90 dias · 3x (R$ 33,33 + R$ 33,33 + R$ 33,34)"). O bloco de QR Pix só aparece em À vista Pix (ou sem condição); em 30d, 30/60, 30/60/90 e Fiado fica oculto.
+
+### Alterado
+- `SCHEMA_VERSION = 10` (`migrateV10`, idempotente, `sqlite_master`): `orders.payment_terms`, `orders.vendedor_nome`, `orders.comissao_pct` e tabela `pedido_parcelas` (`valor_cents` em centavos). O estoque mínimo segue em `products.min_stock` (ADR-018).
+- Cancelar um pedido remove as parcelas em aberto (as pagas ficam). "Duplicar" copia condição, vendedor e comissão. Excluir um login apaga também as parcelas das empresas dele.
+- Versão sincronizada para `1.15.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Testes em `tests/receivables.test.mjs` (divisão de centavos, geração idempotente, filtros, isolamento por empresa, cancelamento, comissão e migração v10).
+
+---
+
 ## [1.14.0] — PDF comercial, envio no WhatsApp e "Converter em Pedido"
 
 ### Adicionado

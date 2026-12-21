@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
-import { all, get } from "@/lib/db";
+import { all, get, getDB } from "@/lib/db";
 import { brl, formatDate, formatDateTime, orderNumber } from "@/lib/format";
 import { photoUrl } from "@/lib/photo";
 import { priceSourceLabel } from "@/lib/pricing";
@@ -20,6 +20,10 @@ import {
   quoteValidUntil,
 } from "@/lib/order-commercial";
 import ShareActions from "./share-actions";
+import { commissionCents, installmentBucket, paymentTermsSummary } from "@/lib/payment-terms";
+import { loadOrderInstallments } from "@/lib/receivables";
+import { getCompanyRole } from "@/lib/roles";
+import { markPaid } from "../../financeiro/actions";
 import {
   changeStatus,
   convertToOrder,
@@ -70,6 +74,18 @@ export default async function OrderPage({ params, searchParams }) {
       ORDER BY m.id DESC`,
     [orderId],
   );
+
+  const [installments, role] = await Promise.all([
+    loadOrderInstallments(await getDB(), { companyId: company.id, orderId }),
+    getCompanyRole(user, company.id),
+  ]);
+  const isManager = role === "dono";
+  const commission = commissionCents({
+    totalCents: order.total_cents,
+    freteCents: order.frete_cents,
+    servicosCents: order.servicos_cents,
+    comissaoPct: order.comissao_pct,
+  });
 
   const next = nextStatus(order.status);
   const status = STATUS[order.status];
@@ -346,6 +362,58 @@ export default async function OrderPage({ params, searchParams }) {
             {order.client_phone && <span className="muted small">Telefone: {order.client_phone}</span>}
             {order.client_address && <span className="muted small">{order.client_address}</span>}
           </div>
+
+          <h2 className="mt">Pagamento</h2>
+          <div className="stack-tight">
+            <span className="small">{paymentTermsSummary(order.payment_terms, order.total_cents)}</span>
+            {order.vendedor_nome && (
+              <span className="muted small">
+                Vendedor: {order.vendedor_nome}
+                {isManager && Number(order.comissao_pct) > 0
+                  ? ` · comissão ${String(order.comissao_pct).replace(".", ",")}% (${brl(commission)})`
+                  : ""}
+              </span>
+            )}
+          </div>
+          {installments.length > 0 ? (
+            <ul className="gf-installments" aria-label="Parcelas">
+              {installments.map((parcela) => {
+                const bucket = installmentBucket(parcela);
+                return (
+                  <li key={parcela.id}>
+                    <span>
+                      <span className="mono">
+                        {parcela.numero_parcela}/{installments.length} · {formatIsoDateBr(parcela.vencimento)} ·{" "}
+                        {brl(parcela.valor_cents)}
+                      </span>{" "}
+                      {bucket === "pago" ? (
+                        <span className="badge badge-ok">Pago</span>
+                      ) : bucket === "atrasado" ? (
+                        <span className="badge badge-off">Atrasada</span>
+                      ) : bucket === "hoje" ? (
+                        <span className="badge badge-warn">Vence hoje</span>
+                      ) : null}
+                    </span>
+                    {isManager && bucket !== "pago" && (
+                      <form action={markPaid}>
+                        <input type="hidden" name="parcelaId" value={parcela.id} />
+                        <input type="hidden" name="orderId" value={order.id} />
+                        <input type="hidden" name="returnTo" value="pedido" />
+                        <button type="submit" className="btn btn-sm">
+                          Marcar como pago
+                        </button>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            isQuote && (
+              <p className="muted small">As parcelas são geradas quando o pedido for confirmado.</p>
+            )
+          )}
+          {ok === "parcela-paga" && <p className="ok small">Parcela marcada como paga.</p>}
 
           <h2 className="mt">Situação</h2>
 

@@ -15,6 +15,7 @@ export function SidebarNav({
   canReport = false,
   pendingQuotes = 0,
   lowStock = 0,
+  dueReceivables = 0,
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -131,6 +132,27 @@ export function SidebarNav({
               <line x1="6" y1="20" x2="6" y2="14" />
             </svg>
             <span>Relatórios</span>
+          </Link>
+        )}
+
+        {canReport && (
+          <Link
+            href="/financeiro"
+            className={itemClass("/financeiro")}
+            aria-current={isCurrent("/financeiro")}
+            onClick={(event) => handleNavClick("/financeiro", event)}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <line x1="2" y1="10" x2="22" y2="10" />
+              <line x1="6" y1="15" x2="10" y2="15" />
+            </svg>
+            <span>Financeiro</span>
+            {dueReceivables > 0 && (
+              <span className="gf-nav-badge is-warn" title="Parcelas vencendo hoje ou atrasadas">
+                {dueReceivables}
+              </span>
+            )}
           </Link>
         )}
 

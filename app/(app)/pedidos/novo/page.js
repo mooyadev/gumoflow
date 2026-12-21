@@ -42,7 +42,13 @@ export default async function NewOrderPage() {
           <p className="muted">Escolha o cliente, busque os produtos e confira o total.</p>
         </div>
       </div>
-      <NewOrderForm clients={clients} products={products} showMargin={isOwner} canEditPrice={isOwner} />
+      <NewOrderForm
+        clients={clients}
+        products={products}
+        showMargin={isOwner}
+        canEditPrice={isOwner}
+        defaultSeller={user.name || ""}
+      />
     </>
   );
 }

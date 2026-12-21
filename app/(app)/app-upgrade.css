@@ -5051,3 +5051,96 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     padding: 0 10px;
   }
 }
+
+/* ------------------------------------------------------------------
+   Condição de pagamento, recebíveis e estoque baixo (v1.15.0)
+   Chips de preset (Lei de Hick), selo discreto de estoque baixo e
+   destaques do Financeiro — só tokens de tema (contraste AA claro/escuro).
+------------------------------------------------------------------- */
+.gf-terms-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+
+.gf-term-chip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.gf-term-chip:hover {
+  color: var(--text);
+  background: var(--pill-hover);
+}
+
+.gf-term-chip.is-active {
+  background: var(--info-soft);
+  border-color: transparent;
+  color: var(--info);
+}
+
+.gf-term-chip:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+.gf-low-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.gf-kpi-late {
+  color: var(--warn);
+}
+
+.gf-installments {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.gf-installments li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+
+.gf-installments form {
+  margin: 0;
+}
+
+.gf-receivables td form {
+  margin: 0;
+}
+
+.gf-stock-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

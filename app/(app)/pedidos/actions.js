@@ -17,6 +17,14 @@ import { loadClientPricing } from "@/lib/pricing";
 import { canManageCompany } from "@/lib/roles";
 import { regenerateShareToken, revokeShareToken } from "@/lib/share-link";
 
+// Comissão é definida só pelo dono: para os demais, o campo enviado é ignorado
+// (na criação fica 0; na edição, mantém a comissão gravada).
+function extrasFor(input, canManage) {
+  const extras = input?.extras ? { ...input.extras } : undefined;
+  if (extras && !canManage) delete extras.comissaoPct;
+  return extras;
+}
+
 export async function createOrder(input) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
@@ -31,7 +39,7 @@ export async function createOrder(input) {
     clientId: input?.clientId,
     items: input?.items,
     canOverridePrice,
-    extras: input?.extras,
+    extras: extrasFor(input, canOverridePrice),
   });
   if (result.ok) revalidatePath("/pedidos");
   return result;
@@ -52,12 +60,13 @@ export async function updateOrder(orderId, input) {
     clientId: input?.clientId,
     items: input?.items,
     canOverridePrice,
-    extras: input?.extras,
+    extras: extrasFor(input, canOverridePrice),
   });
   if (result.ok) {
     revalidatePath("/pedidos");
     revalidatePath(`/pedidos/${result.id}`);
   }
+  if (result.ok) revalidatePath("/financeiro");
   return { ok: result.ok, id: result.id, error: result.error };
 }
 
@@ -95,8 +104,8 @@ export async function duplicateOrder(formData) {
   const number = await insertOrderWithNumber(db, company.id, (number) => [
     db
       .prepare(
-        `INSERT INTO orders (company_id, number, client_id, status, total_cents, created_by, valid_until, frete_cents, servicos_cents, observacoes)
-         VALUES (?, ?, ?, 'orcamento', ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO orders (company_id, number, client_id, status, total_cents, created_by, valid_until, frete_cents, servicos_cents, observacoes, payment_terms, vendedor_nome, comissao_pct)
+         VALUES (?, ?, ?, 'orcamento', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         company.id,
@@ -109,6 +118,9 @@ export async function duplicateOrder(formData) {
         Number(order.frete_cents) || 0,
         Number(order.servicos_cents) || 0,
         order.observacoes ?? null,
+        order.payment_terms ?? null,
+        order.vendedor_nome ?? null,
+        Number(order.comissao_pct) || 0,
       ),
     ...items.map((item) =>
       db
@@ -251,6 +263,7 @@ export async function changeStatus(formData) {
   revalidatePath(`/pedidos/${orderId}`);
   revalidatePath("/catalogo");
   revalidatePath("/relatorios");
+  revalidatePath("/financeiro");
   redirect(stayOnList ? pathFor({ ok: "status" }) : `/pedidos/${orderId}`);
 }
 
@@ -271,5 +284,6 @@ export async function convertToOrder(formData) {
 
   revalidatePath("/pedidos");
   revalidatePath(`/pedidos/${orderId}`);
+  revalidatePath("/financeiro");
   redirect(`/pedidos/${orderId}?ok=convertido`);
 }
