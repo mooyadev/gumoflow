@@ -5,11 +5,15 @@ import { useRouter } from "next/navigation";
 import { brl } from "@/lib/format";
 import { photoUrl } from "@/lib/photo";
 import {
+  checkPackQuantity,
+  nextTierHint,
   normalizeOverride,
   normalizePct,
   parseMoneyToCents,
   priceSourceLabel,
   resolveUnitPrice,
+  stepQuantity,
+  suggestedQuantity,
 } from "@/lib/pricing";
 import { createClientQuick, createOrder, getClientPricing, updateOrder } from "../actions";
 
@@ -30,16 +34,64 @@ function priceFor(item, pricing) {
     rule: pricing.rules?.[item.id] ?? null,
     clientDefaultDiscountPct: pricing.defaultDiscountPct,
     override: item.override,
+    tiers: item.tiers ?? [],
+    quantity: item.quantity ?? 1,
   });
 }
 
+function packOf(item) {
+  return { minQty: item.min_qty ?? 1, packMultiple: item.pack_multiple ?? 1 };
+}
+
+/**
+ * Uma única dica por linha (Chunking): primeiro embalagem/pedido mínimo, depois o
+ * próximo degrau de atacado. Tudo é sugestão em 1 clique, nada trava o campo.
+ */
+function LineHint({ item, onSetQuantity }) {
+  const unit = item.unit || "un";
+  const pack = checkPackQuantity(item.quantity, packOf(item));
+  if (!pack.ok) {
+    const reason = pack.belowMin
+      ? `Pedido mínimo: ${pack.minQty} ${unit}`
+      : `Caixa com ${pack.packMultiple} ${unit}`;
+    return (
+      <p className="gf-line-hint is-warn small" role="status">
+        <span>{reason}</span>
+        <button
+          type="button"
+          className="gf-link-btn small"
+          onClick={() => onSetQuantity(item.id, pack.suggestedQty)}
+        >
+          Ajustar para {pack.suggestedQty} {unit}
+        </button>
+      </p>
+    );
+  }
+  const hint = nextTierHint(item.tiers, item.quantity, item.resolved.priceCents);
+  if (!hint) return null;
+  // Se a embalagem exige múltiplos, o degrau sugerido respeita a caixa.
+  const target = suggestedQuantity(hint.minQty, packOf(item));
+  return (
+    <p className="gf-line-hint small">
+      <button type="button" className="gf-link-btn small" onClick={() => onSetQuantity(item.id, target)}>
+        Leve +{target - item.quantity} {unit} para {brl(hint.priceCents)}/{unit}
+      </button>
+    </p>
+  );
+}
+
 function PriceBadge({ resolved }) {
-  const detail =
+  let detail =
     resolved.source === "catalog"
       ? "Preço base do catálogo"
       : `Catálogo ${brl(resolved.basePriceCents)}${
           resolved.discountPct > 0 ? ` · desconto ${pctLabel(resolved.discountPct)}` : ""
         }`;
+  if (resolved.source === "volume") {
+    detail = `Faixa a partir de ${resolved.tierMinQty} · melhor que ${priceSourceLabel(
+      resolved.beatenSource,
+    )} (${brl(resolved.beatenPriceCents)}) · ${detail}`;
+  }
   return (
     <span className={`gf-price-badge is-${resolved.source}`} title={detail}>
       {priceSourceLabel(resolved.source)}
@@ -222,16 +274,25 @@ export default function NewOrderForm({
       const found = current.find((item) => item.id === product.id);
       if (found) {
         return current.map((item) =>
-          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
+          item.id === product.id ? { ...item, quantity: stepQuantity(item.quantity, 1, packOf(item)) } : item,
         );
       }
-      return [...current, { ...product, base_price_cents: product.price_cents, override: null, quantity: 1 }];
+      return [
+        ...current,
+        {
+          ...product,
+          base_price_cents: product.price_cents,
+          override: null,
+          // Já entra na quantidade válida (pedido mínimo / caixa fechada).
+          quantity: suggestedQuantity(1, packOf(product)),
+        },
+      ];
     });
     setQuery("");
   }
 
   function setQuantity(id, value) {
-    const quantity = Math.max(1, Number(value) || 1);
+    const quantity = Math.max(1, Math.floor(Number(value)) || 1);
     setItems((current) => current.map((item) => (item.id === id ? { ...item, quantity } : item)));
   }
 
@@ -352,9 +413,18 @@ export default function NewOrderForm({
                       <span className="gf-line-discount">−{pctLabel(item.resolved.discountPct)}</span>
                     )}
                     <PriceBadge resolved={item.resolved} />
+                    {item.resolved.source === "volume" && (
+                      <span className="gf-line-saving">
+                        economia de {brl((item.resolved.beatenPriceCents - item.resolved.priceCents) * item.quantity)}
+                        {item.resolved.beatenSource !== "catalog"
+                          ? ` vs ${priceSourceLabel(item.resolved.beatenSource).toLowerCase()}`
+                          : ""}
+                      </span>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span>estoque {item.stock}</span>
                   </span>
+                  <LineHint item={item} onSetQuantity={setQuantity} />
                   {canEditPrice && editingPriceId !== item.id && (
                     <button
                       type="button"
@@ -378,7 +448,7 @@ export default function NewOrderForm({
                 <div className="qty">
                   <button
                     type="button"
-                    onClick={() => setQuantity(item.id, item.quantity - 1)}
+                    onClick={() => setQuantity(item.id, stepQuantity(item.quantity, -1, packOf(item)))}
                     aria-label="Diminuir"
                   >
                     −
@@ -391,7 +461,7 @@ export default function NewOrderForm({
                   />
                   <button
                     type="button"
-                    onClick={() => setQuantity(item.id, item.quantity + 1)}
+                    onClick={() => setQuantity(item.id, stepQuantity(item.quantity, 1, packOf(item)))}
                     aria-label="Aumentar"
                   >
                     +

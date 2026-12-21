@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
-import { all, get } from "@/lib/db";
+import { all, get, getDB } from "@/lib/db";
+import { loadProductTiers } from "@/lib/pricing";
 import { orderNumber } from "@/lib/format";
 import { getCompanyRole } from "@/lib/roles";
 import NewOrderForm from "../../novo/new-order-form";
@@ -34,8 +35,9 @@ export default async function EditOrderPage({ params }) {
     "SELECT id, name FROM clients WHERE company_id = ? AND (active = 1 OR id = ?) ORDER BY name",
     [company.id, order.client_id],
   );
-  const products = await all(
+  const productRows = await all(
     `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.image_url${costColumn},
+            p.min_qty, p.pack_multiple,
             EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id) AS has_image
        FROM products p
       WHERE p.company_id = ?
@@ -47,7 +49,8 @@ export default async function EditOrderPage({ params }) {
     `SELECT i.product_id AS id, i.quantity, i.description AS name, i.unit,
             i.unit_price_cents AS price_cents, i.price_source,
             COALESCE(p.price_cents, i.list_price_cents, i.unit_price_cents) AS base_price_cents,
-            COALESCE(p.code, '') AS code,
+            COALESCE(p.code, '') AS code, COALESCE(p.min_qty, 1) AS min_qty,
+            COALESCE(p.pack_multiple, 1) AS pack_multiple,
             COALESCE(p.stock, 0) AS stock, p.image_url${itemCostColumn},
             EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = i.product_id) AS has_image
        FROM order_items i
@@ -57,8 +60,11 @@ export default async function EditOrderPage({ params }) {
     [orderId],
   );
   // Linha editada no pedido continua com o preço gravado; as demais seguem a tabela do cliente.
+  const tiers = await loadProductTiers(await getDB(), company.id);
+  const products = productRows.map((product) => ({ ...product, tiers: tiers.get(Number(product.id)) ?? [] }));
   const items = rows.map((row) => ({
     ...row,
+    tiers: tiers.get(Number(row.id)) ?? [],
     override: row.price_source === "manual" ? { mode: "price", priceCents: Number(row.price_cents) } : null,
   }));
 
