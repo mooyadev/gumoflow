@@ -244,7 +244,7 @@ test("formulário de faixas: ignora linhas vazias, ordena e recusa dados ruins",
 // ---------------------------------------------------------------------------
 test("migração v7: colunas de embalagem, tabela de faixas e índice único", async () => {
   const db = await freshDb();
-  assert.equal(SCHEMA_VERSION, 7);
+  assert.equal(SCHEMA_VERSION, 8);
   const products = String(one(db, "SELECT sql FROM sqlite_master WHERE name = 'products'").sql);
   assert.match(products, /\bmin_qty INTEGER NOT NULL DEFAULT 1/);
   assert.match(products, /\bpack_multiple INTEGER NOT NULL DEFAULT 1/);
@@ -258,11 +258,11 @@ test("migração v7: colunas de embalagem, tabela de faixas e índice único", a
     run(db, "INSERT INTO produto_faixas_preco (company_id, produto_id, min_qty, unit_price_cents) VALUES (?, ?, 1, 1)", s.companyId, s.productId),
   );
 
-  // Banco v6 sobe só a v7, sem perder dados, e de forma idempotente.
+  // Banco v6 sobe a v7 e a v8, sem perder dados, e de forma idempotente.
   run(db, "UPDATE app_meta SET value = '6' WHERE key = 'schema_version'");
   await ensureSchema(db, {});
   await ensureSchema(db, {});
-  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "7");
+  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "8");
   assert.equal(one(db, "SELECT COUNT(*) AS n FROM produto_faixas_preco").n, 2);
 });
 

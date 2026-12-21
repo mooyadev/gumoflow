@@ -129,8 +129,8 @@ export async function importProducts(input) {
     statements.push(
       db
         .prepare(
-          `INSERT INTO products (company_id, name, code, category, unit, price_cents, stock, min_stock, active)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          `INSERT INTO products (company_id, name, code, category, unit, price_cents, stock, min_stock, active, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'))`,
         )
         .bind(
           company.id,

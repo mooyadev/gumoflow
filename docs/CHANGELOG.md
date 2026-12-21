@@ -4,6 +4,15 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [Não lançado] — Telemetria de atividade para o Health Score do Gumô Núcleo
+
+### Adicionado
+- **`GET /api/internal/ai-usage`:** campos aditivos `activity_window_days` (7) e `activity[]` com todas as empresas — `company_id`, `company_name`, `onboarded_at`, `last_activity_at`, `last_activity_kind` (`pedido` | `produto`) e `actions_7d`. O contrato antigo (`companies[]`) não muda (`lib/internal-ai-usage.js`, ADR-016).
+
+### Alterado
+- `SCHEMA_VERSION = 8` (`migrateV8`): `products.updated_at`, gravado ao criar/editar no catálogo e ao importar, e índices `(company_id, updated_at)` em `orders` e `products`.
+- Testes em `tests/activity-telemetry.test.mjs` (inclui o plano de execução usando os índices).
+
 ## [Não lançado] — Contato da Receita e telefone comercial pelo Google Maps
 
 ### Adicionado

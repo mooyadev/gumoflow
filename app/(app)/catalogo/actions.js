@@ -75,8 +75,8 @@ export async function createProduct(formData) {
   const statements = [
     db
       .prepare(
-        `INSERT INTO products (company_id, name, code, category, unit, price_cents, cost_cents, stock, min_stock, active, sku, marca, ncm, min_qty, pack_multiple)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+        `INSERT INTO products (company_id, name, code, category, unit, price_cents, cost_cents, stock, min_stock, active, sku, marca, ncm, min_qty, pack_multiple, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, datetime('now'))`,
       )
       .bind(
         company.id,
@@ -152,7 +152,7 @@ export async function updateProduct(formData) {
     .prepare(
       `UPDATE products
           SET name = ?, code = ?, category = ?, unit = ?, price_cents = ?, cost_cents = ?, min_stock = ?, active = ?,
-              sku = ?, marca = ?, ncm = ?
+              sku = ?, marca = ?, ncm = ?, updated_at = datetime('now')
         WHERE id = ? AND company_id = ?`,
     )
     .bind(
@@ -174,7 +174,7 @@ export async function updateProduct(formData) {
   if (volume) {
     statements.push(
       db
-        .prepare("UPDATE products SET min_qty = ?, pack_multiple = ? WHERE id = ? AND company_id = ?")
+        .prepare("UPDATE products SET min_qty = ?, pack_multiple = ?, updated_at = datetime('now') WHERE id = ? AND company_id = ?")
         .bind(volume.minQty, volume.packMultiple, id, company.id),
       ...replaceTierStatements(
         db,
