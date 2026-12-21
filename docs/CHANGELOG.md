@@ -12,7 +12,7 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 - **Financeiro / Recebíveis** (`/financeiro`, só dono): filtros Pendentes, Vencendo hoje, Atrasadas e Pagas, totais por filtro e **"Marcar como pago" em 1 clique**; o mesmo botão aparece nas parcelas do pedido. Selo no menu com o que vence hoje ou está atrasado.
 - **Vendedor e comissão** por pedido (`vendedor_nome`, `comissao_pct`; comissão definida pelo dono) e **resumo de comissão por vendedor** no período em `/relatorios`.
 - **Estoque baixo:** selo discreto no card do catálogo e lista no painel de relatórios (`stock <= min_stock`).
-- **PDF comercial** mostra a condição de pagamento no bloco "Condições" (ex.: "30/60/90 dias · 3x (R$ 33,33 + R$ 33,33 + R$ 33,34)").
+- **PDF comercial** mostra a condição de pagamento no bloco "Condições" (ex.: "30/60/90 dias · 3x (R$ 33,33 + R$ 33,33 + R$ 33,34)"). O bloco de QR Pix só aparece em À vista Pix (ou sem condição); em 30d, 30/60, 30/60/90 e Fiado fica oculto.
 
 ### Alterado
 - `SCHEMA_VERSION = 10` (`migrateV10`, idempotente, `sqlite_master`): `orders.payment_terms`, `orders.vendedor_nome`, `orders.comissao_pct` e tabela `pedido_parcelas` (`valor_cents` em centavos). O estoque mínimo segue em `products.min_stock` (ADR-018).

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { ensureSchema, SCHEMA_VERSION } from "../lib/db.js";
 import {
+  allowsPixQr,
   buildInstallmentPlan,
   commissionCents,
   installmentBucket,
@@ -420,9 +421,21 @@ test("comissão por vendedor: só pedidos confirmados, sem frete/serviços, agru
   assert.deepEqual(recent.map((r) => r.vendedor), ["Ana"]);
 });
 
-test("PDF comercial mostra a condição de pagamento (todas as condições geram o PDF)", async () => {
-  for (const terms of [...PAYMENT_TERM_KEYS, null]) {
-    const { pageCount } = await buildCommercialPdf({
+test("PDF comercial: condição em todas as opções; QR Pix só em À vista Pix ou sem condição", async () => {
+  const company = { name: "Loja", pix_enabled: 1, pix_key: "financeiro@loja.com.br", pix_city: "Cuiaba" };
+  const expected = {
+    A_VISTA_PIX: true,
+    "": true,
+    null: true,
+    "30_DIAS": false,
+    "30_60": false,
+    "30_60_90": false,
+    FIADO: false,
+  };
+  for (const [key, showsPix] of Object.entries(expected)) {
+    const terms = key === "null" ? null : key;
+    assert.equal(allowsPixQr(terms), showsPix, `allowsPixQr(${key})`);
+    const { pageCount, pixShown } = await buildCommercialPdf({
       modelo: "pedido",
       order: {
         number: 7,
@@ -433,8 +446,17 @@ test("PDF comercial mostra a condição de pagamento (todas as condições geram
         payment_terms: terms,
       },
       items: [{ description: "Item", unit: "un", quantity: 1, unit_price_cents: 10000 }],
-      company: { name: "Loja" },
+      company,
     });
-    assert.equal(pageCount, 1, String(terms));
+    assert.equal(pageCount, 1, `páginas (${key})`);
+    assert.equal(pixShown, showsPix, `QR Pix (${key})`);
   }
+  // Sem Pix configurado na empresa, nenhuma condição mostra o QR.
+  const { pixShown } = await buildCommercialPdf({
+    modelo: "pedido",
+    order: { number: 8, status: "aprovado", created_at: "2026-12-21 13:00:00", client_name: "C", total_cents: 500, payment_terms: "A_VISTA_PIX" },
+    items: [{ description: "Item", unit: "un", quantity: 1, unit_price_cents: 500 }],
+    company: { name: "Loja" },
+  });
+  assert.equal(pixShown, false);
 });
