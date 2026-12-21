@@ -31,7 +31,7 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 
 ### Área Autenticada (`app/(app)/`)
 - `/pedidos` — Lista operacional de orçamentos/pedidos com filtro, busca, avanço rápido de status, duplicação e alerta de orçamento parado (`app/(app)/pedidos/`).
-- `/pedidos/novo` e `/pedidos/[id]` — Criação, edição, histórico e exportação de PDF (`/pedidos/[id]/pdf`) com logo da empresa, fotos e QR Code Pix.
+- `/pedidos/novo` e `/pedidos/[id]` — Criação, edição (validade, frete, serviços e observações), histórico, **Converter em Pedido** (orçamento → aprovado com checagem atômica de estoque) e PDF comercial (`/pedidos/[id]/pdf`, `?download=1` para baixar; layout em `lib/order-pdf-layout.js`) com logo, miniaturas 68×68, totais, Pix e assinaturas. "Enviar no WhatsApp" usa Web Share de arquivo no celular e `wa.me` + download no desktop (`share-actions.js`).
 - `/catalogo` — Catálogo de produtos com SKU, custo/margem (visível para dono), controle de estoque mínimo, foto do produto (`/produtos/[id]/foto`) e padronização de foto via IA (`POST /api/produtos/padronizar-foto`).
 - `/clientes` — Cadastro de clientes com ativação/desativação, dados fiscais em bloco expansível (IE, ponto de referência) e disparo rápido para WhatsApp (`lib/whatsapp.js`).
 - `/clientes/[id]` — Ficha do cliente com **Preços Especiais** (preço fixo ou % por produto, `lib/pricing.js`) e desconto padrão sobre o catálogo.
@@ -56,10 +56,10 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 
 ## 4. Modelo de Dados (Cloudflare D1 — `lib/db.js`)
 
-O schema é versionado em `app_meta` (`schema_version = 7`) e inspecionado via `sqlite_master` (**zero uso de `PRAGMA `**), com cache por isolate do Worker (`schemaReady` / `schemaPromise`):
+O schema é versionado em `app_meta` (`schema_version = 9`) e inspecionado via `sqlite_master` (**zero uso de `PRAGMA `**), com cache por isolate do Worker (`schemaReady` / `schemaPromise`):
 
 - **Acesso & Multi-tenant:** `users` (com `password_hash`, `auth_provider`, `password_updated_at`, `active`), `password_reset_tokens` (apenas `token_hash` SHA-256, validade 1h/48h e uso único `used_at`), `sessions` (`token` = hash SHA-256 do token do cookie), `auth_rate_limits` (chaves por e-mail+IP, e-mail e IP, janela de 15 min), `companies`, `company_users`, `invites`, `app_meta`.
-- **Operação comercial:** `clients` (com `default_discount_pct`, `inscricao_estadual`, `ponto_referencia`), `products` (com `sku`, `marca`, `ncm`, `min_qty`, `pack_multiple`; unidade em `unit`), `product_images`, `orders`, `order_items` (com `price_source`, `list_price_cents`, `discount_pct`), `stock_movements`, `cliente_produto_precos` (preço especial por cliente+produto, único por `company_id, cliente_id, produto_id`), `produto_faixas_preco` (preço de atacado por quantidade, único por `company_id, produto_id, min_qty`).
+- **Operação comercial:** `clients` (com `default_discount_pct`, `inscricao_estadual`, `ponto_referencia`), `products` (com `sku`, `marca`, `ncm`, `min_qty`, `pack_multiple`; unidade em `unit`), `product_images`, `orders` (com `valid_until`, `frete_cents`, `servicos_cents`, `observacoes`; `total_cents` = itens + frete + serviços), `order_items` (com `price_source`, `list_price_cents`, `discount_pct`), `stock_movements`, `cliente_produto_precos` (preço especial por cliente+produto, único por `company_id, cliente_id, produto_id`), `produto_faixas_preco` (preço de atacado por quantidade, único por `company_id, produto_id, min_qty`).
 - **Preço do item (`lib/pricing.js`):** edição pontual do dono → regra do produto para o cliente (fixo/desconto) → desconto padrão do cliente → catálogo; a faixa de atacado da quantidade vence quando é mais barata. Múltiplo de embalagem e pedido mínimo geram sugestão de ajuste na linha, sem bloquear. Resolvido no servidor em `lib/order-workflow.js`; a tela só faz a prévia.
 - **Gumô IA (Add-on Pro):** `ai_usage_logs` (controle de cota mensal por `user_email` e `month_key` no fuso `America/Sao_Paulo`).
 

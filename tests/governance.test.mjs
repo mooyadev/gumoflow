@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildHealthPayload, HEALTH_DOMAIN, HEALTH_PRODUCT, HEALTH_VERSION } from "../lib/health.js";
 import { generatePixQr } from "../lib/pix.js";
 
-test("gumo.manifest.json está válido e sincronizado com package.json (v1.13.0)", () => {
+test("gumo.manifest.json está válido e sincronizado com package.json (v1.14.0)", () => {
   const manifest = JSON.parse(readFileSync(new URL("../gumo.manifest.json", import.meta.url), "utf8"));
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -13,7 +13,7 @@ test("gumo.manifest.json está válido e sincronizado com package.json (v1.13.0)
   assert.equal(manifest.name, "Gumô Flow");
   assert.equal(manifest.category, "saas");
   assert.equal(manifest.visibility, "public");
-  assert.equal(manifest.version, "1.13.0");
+  assert.equal(manifest.version, "1.14.0");
   assert.equal(pkg.version, manifest.version);
   assert.equal(manifest.status, "producao");
   assert.equal(manifest.accentHex, "#2563EB");
@@ -43,7 +43,7 @@ test("GET /api/health retorna payload público padronizado sem dados sensíveis"
   assert.equal(payload.product, HEALTH_PRODUCT);
   assert.equal(payload.product, "gumoflow");
   assert.equal(payload.version, HEALTH_VERSION);
-  assert.equal(payload.version, "1.13.0");
+  assert.equal(payload.version, "1.14.0");
   assert.equal(payload.domain, HEALTH_DOMAIN);
   assert.equal(payload.domain, "flow.gumovibetech.com.br");
   assert.equal(payload.timestamp, "2026-12-17T12:00:00.000Z");

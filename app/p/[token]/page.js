@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { all, getDB } from "@/lib/db";
+import { formatIsoDateBr, isQuoteExpired, quoteValidUntil } from "@/lib/order-commercial";
 import { brl, formatDateTime, orderNumber } from "@/lib/format";
 import { generatePixQr, normalizePixText, shouldShowPixForOrder } from "@/lib/pix";
 import { findPublicOrder } from "@/lib/share-link";
@@ -97,6 +98,8 @@ export default async function PublicOrderPage({ params, searchParams }) {
               </div>
               <p className="gf-pub-meta">
                 {order.client_name} · {formatDateTime(order.created_at)}
+                {order.status === "orcamento" &&
+                  ` · ${isQuoteExpired(order) ? "validade vencida em" : "válido até"} ${formatIsoDateBr(quoteValidUntil(order))}`}
               </p>
             </div>
           </div>
@@ -240,6 +243,28 @@ export default async function PublicOrderPage({ params, searchParams }) {
               </tbody>
             </table>
           </div>
+
+          {(Number(order.frete_cents) > 0 || Number(order.servicos_cents) > 0) && (
+            <dl className="gf-pub-extras">
+              {Number(order.frete_cents) > 0 && (
+                <div>
+                  <dt>Frete</dt>
+                  <dd>{brl(order.frete_cents)}</dd>
+                </div>
+              )}
+              {Number(order.servicos_cents) > 0 && (
+                <div>
+                  <dt>Serviços adicionais</dt>
+                  <dd>{brl(order.servicos_cents)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+          {order.observacoes && (
+            <p className="gf-pub-notes">
+              <strong>Observações:</strong> {order.observacoes}
+            </p>
+          )}
 
           <div className="gf-pub-total-bar">
             <span>Total</span>

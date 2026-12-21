@@ -6,7 +6,13 @@ import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all, get, getDB, run } from "@/lib/db";
 import { insertOrderWithNumber } from "@/lib/order-number";
-import { changeOrderStatusCore, createOrderCore, updateOrderCore } from "@/lib/order-workflow";
+import { defaultValidUntil } from "@/lib/order-commercial";
+import {
+  changeOrderStatusCore,
+  convertQuoteToOrderCore,
+  createOrderCore,
+  updateOrderCore,
+} from "@/lib/order-workflow";
 import { loadClientPricing } from "@/lib/pricing";
 import { canManageCompany } from "@/lib/roles";
 import { regenerateShareToken, revokeShareToken } from "@/lib/share-link";
@@ -25,6 +31,7 @@ export async function createOrder(input) {
     clientId: input?.clientId,
     items: input?.items,
     canOverridePrice,
+    extras: input?.extras,
   });
   if (result.ok) revalidatePath("/pedidos");
   return result;
@@ -45,6 +52,7 @@ export async function updateOrder(orderId, input) {
     clientId: input?.clientId,
     items: input?.items,
     canOverridePrice,
+    extras: input?.extras,
   });
   if (result.ok) {
     revalidatePath("/pedidos");
@@ -87,9 +95,21 @@ export async function duplicateOrder(formData) {
   const number = await insertOrderWithNumber(db, company.id, (number) => [
     db
       .prepare(
-        "INSERT INTO orders (company_id, number, client_id, status, total_cents, created_by) VALUES (?, ?, ?, 'orcamento', ?, ?)",
+        `INSERT INTO orders (company_id, number, client_id, status, total_cents, created_by, valid_until, frete_cents, servicos_cents, observacoes)
+         VALUES (?, ?, ?, 'orcamento', ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(company.id, number, order.client_id, order.total_cents, user.id),
+      .bind(
+        company.id,
+        number,
+        order.client_id,
+        order.total_cents,
+        user.id,
+        // A cópia é um orçamento novo: validade padrão a partir de hoje.
+        defaultValidUntil(),
+        Number(order.frete_cents) || 0,
+        Number(order.servicos_cents) || 0,
+        order.observacoes ?? null,
+      ),
     ...items.map((item) =>
       db
         .prepare(
@@ -232,4 +252,24 @@ export async function changeStatus(formData) {
   revalidatePath("/catalogo");
   revalidatePath("/relatorios");
   redirect(stayOnList ? pathFor({ ok: "status" }) : `/pedidos/${orderId}`);
+}
+
+// "Converter em Pedido": orçamento aberto vira pedido aprovado em 1 clique, com a guarda
+// atômica de status e a conferência de saldo de estoque na mesma instrução.
+export async function convertToOrder(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  const orderId = Number(formData.get("orderId"));
+  const db = await getDB();
+
+  const result = await convertQuoteToOrderCore(db, { companyId: company.id, orderId, userId: user.id });
+  if (!result.ok) {
+    if (result.reason === "not_found") redirect("/pedidos");
+    if (result.reason === "stock") redirect(`/pedidos/${orderId}?erro=estoque-conversao`);
+    redirect(`/pedidos/${orderId}?erro=conflito`);
+  }
+
+  revalidatePath("/pedidos");
+  revalidatePath(`/pedidos/${orderId}`);
+  redirect(`/pedidos/${orderId}?ok=convertido`);
 }

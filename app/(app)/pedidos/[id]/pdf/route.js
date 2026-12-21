@@ -32,7 +32,7 @@ export async function GET(request, { params }) {
   return new Response(result.pdf, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${result.modelo}-${orderNumber(result.order.number)}.pdf"`,
+      "Content-Disposition": `${searchParams.get("download") === "1" ? "attachment" : "inline"}; filename="${result.modelo}-${orderNumber(result.order.number)}.pdf"`,
       "Cache-Control": "no-store",
     },
   });

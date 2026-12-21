@@ -76,7 +76,7 @@ async function seeded() {
 test("migração v8: products.updated_at e índices (company_id, updated_at), sem pragma", async () => {
   const db = createD1();
   await ensureSchema(db, {});
-  assert.equal(SCHEMA_VERSION, 8);
+  assert.equal(SCHEMA_VERSION, 9);
   const sqlOf = (name) => String(db.sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(name)?.sql ?? "");
   assert.match(sqlOf("products"), /\bupdated_at\b/);
   assert.match(sqlOf("idx_orders_company_updated"), /orders\(company_id, updated_at\)/);
@@ -87,7 +87,7 @@ test("migração v8: products.updated_at e índices (company_id, updated_at), se
   run(db, "UPDATE app_meta SET value = '7' WHERE key = 'schema_version'");
   await ensureSchema(db, {});
   assert.ok(sqlOf("idx_orders_company_updated"));
-  assert.equal(db.sqlite.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get().value, "8");
+  assert.equal(db.sqlite.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get().value, String(SCHEMA_VERSION));
 
   const src = fs.readFileSync(new URL("../lib/db.js", import.meta.url), "utf8");
   assert.equal(/PRAGMA\s/i.test(src), false);

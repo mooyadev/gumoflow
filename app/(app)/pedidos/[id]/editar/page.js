@@ -5,6 +5,7 @@ import { requireCompany } from "@/lib/company";
 import { all, get, getDB } from "@/lib/db";
 import { loadProductTiers } from "@/lib/pricing";
 import { orderNumber } from "@/lib/format";
+import { quoteValidUntil } from "@/lib/order-commercial";
 import { getCompanyRole } from "@/lib/roles";
 import NewOrderForm from "../../novo/new-order-form";
 
@@ -23,7 +24,8 @@ export default async function EditOrderPage({ params }) {
   const itemCostColumn = isOwner ? ", COALESCE(p.cost_cents, 0) AS cost_cents" : "";
 
   const order = await get(
-    "SELECT id, number, client_id, status FROM orders WHERE id = ? AND company_id = ?",
+    `SELECT id, number, client_id, status, created_at, valid_until, frete_cents, servicos_cents, observacoes
+       FROM orders WHERE id = ? AND company_id = ?`,
     [orderId, company.id],
   );
   if (!order) notFound();
@@ -82,7 +84,15 @@ export default async function EditOrderPage({ params }) {
       <NewOrderForm
         clients={clients}
         products={products}
-        order={{ id: order.id, clientId: order.client_id, items }}
+        order={{
+          id: order.id,
+          clientId: order.client_id,
+          items,
+          validUntil: quoteValidUntil(order),
+          freteCents: Number(order.frete_cents) || 0,
+          servicosCents: Number(order.servicos_cents) || 0,
+          observacoes: order.observacoes ?? "",
+        }}
         showMargin={isOwner}
         canEditPrice={isOwner}
       />

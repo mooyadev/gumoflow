@@ -15,6 +15,7 @@ import {
   stepQuantity,
   suggestedQuantity,
 } from "@/lib/pricing";
+import { defaultValidUntil, todayInSaoPaulo } from "@/lib/order-commercial";
 import { createClientQuick, createOrder, getClientPricing, updateOrder } from "../actions";
 
 const EMPTY_PRICING = { clientId: 0, defaultDiscountPct: 0, rules: {} };
@@ -205,6 +206,16 @@ export default function NewOrderForm({
   const [clientDone, setClientDone] = useState("");
   const [pricing, setPricing] = useState(EMPTY_PRICING);
   const [pricingLoading, setPricingLoading] = useState(false);
+  // Validade, frete, serviços e observações do documento (v1.14.0).
+  const [validUntil, setValidUntil] = useState(order?.validUntil || defaultValidUntil());
+  const [freteInput, setFreteInput] = useState(order?.freteCents ? centsToInput(order.freteCents) : "");
+  const [servicosInput, setServicosInput] = useState(
+    order?.servicosCents ? centsToInput(order.servicosCents) : "",
+  );
+  const [observacoes, setObservacoes] = useState(order?.observacoes ?? "");
+  const freteCents = freteInput.trim() ? parseMoneyToCents(freteInput) : 0;
+  const servicosCents = servicosInput.trim() ? parseMoneyToCents(servicosInput) : 0;
+  const extrasInvalid = freteCents === null || servicosCents === null;
   const [editingPriceId, setEditingPriceId] = useState(null);
 
   // Troca de cliente: carrega a tabela de preço dele e recalcula as linhas automáticas.
@@ -325,9 +336,14 @@ export default function NewOrderForm({
 
   function save() {
     setError("");
+    if (extrasInvalid) {
+      setError("Confira os valores de frete e serviços (use números, ex.: 45,00).");
+      return;
+    }
     startTransition(async () => {
       const payload = {
         clientId: Number(clientId) || 0,
+        extras: { validUntil, freteCents, servicosCents, observacoes },
         items: items.map((item) => ({
           productId: item.id,
           quantity: item.quantity,
@@ -562,6 +578,54 @@ export default function NewOrderForm({
         )}
         {pricingLoading && <p className="muted small">Carregando preços do cliente…</p>}
 
+        <label className="field">
+          <span>Validade do orçamento</span>
+          <input
+            type="date"
+            value={validUntil}
+            min={todayInSaoPaulo() < validUntil ? todayInSaoPaulo() : validUntil}
+            onChange={(event) => setValidUntil(event.target.value)}
+          />
+        </label>
+
+        <details className="gf-secondary" open={Boolean(order?.freteCents || order?.servicosCents || order?.observacoes)}>
+          <summary>Frete, serviços e observações</summary>
+          <div className="form-grid">
+            <label className="field">
+              <span>Frete (R$)</span>
+              <input
+                inputMode="decimal"
+                className="mono"
+                value={freteInput}
+                onChange={(event) => setFreteInput(event.target.value)}
+                placeholder="0,00"
+                aria-invalid={freteCents === null}
+              />
+            </label>
+            <label className="field">
+              <span>Serviços (R$)</span>
+              <input
+                inputMode="decimal"
+                className="mono"
+                value={servicosInput}
+                onChange={(event) => setServicosInput(event.target.value)}
+                placeholder="0,00"
+                aria-invalid={servicosCents === null}
+              />
+            </label>
+            <label className="field span-all">
+              <span>Observações (vão no PDF)</span>
+              <textarea
+                rows={3}
+                maxLength={1000}
+                value={observacoes}
+                onChange={(event) => setObservacoes(event.target.value)}
+                placeholder="Prazo de entrega, forma de pagamento, montagem…"
+              />
+            </label>
+          </div>
+        </details>
+
         <div className="summary-line">
           <span className="muted">Itens</span>
           <span>{items.length}</span>
@@ -572,9 +636,21 @@ export default function NewOrderForm({
             <span className="mono">−{brl(savings)}</span>
           </div>
         )}
+        {freteCents > 0 && (
+          <div className="summary-line">
+            <span className="muted">Frete</span>
+            <span className="mono">{brl(freteCents)}</span>
+          </div>
+        )}
+        {servicosCents > 0 && (
+          <div className="summary-line">
+            <span className="muted">Serviços</span>
+            <span className="mono">{brl(servicosCents)}</span>
+          </div>
+        )}
         <div className="summary-total">
           <span>Total</span>
-          <strong>{brl(total)}</strong>
+          <strong>{brl(total + (freteCents || 0) + (servicosCents || 0))}</strong>
         </div>
 
         {marginInfo && (

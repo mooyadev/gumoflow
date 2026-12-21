@@ -4,6 +4,23 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.14.0] — PDF comercial, envio no WhatsApp e "Converter em Pedido"
+
+### Adicionado
+- **Novo PDF comercial do Gumô Flow (`lib/order-pdf-layout.js`)** para orçamentos e pedidos, com identidade editorial própria: faixa de acento no topo, empresa (logo, nome, CNPJ) à esquerda e selo do documento + número à direita; faixa de metadados (emissão, validade ou situação, itens, total); cartão do cliente (nome/razão social, CNPJ/CPF, IE, contato, endereço e ponto de referência); itens em blocos horizontais com miniatura 68×68 (fundo branco, borda suave, imagem contida — sem foto, iniciais do produto), nome em destaque, SKU/marca/unidade discretos, quantidade, unitário (com o de catálogo riscado), desconto e subtotal; totais com subtotal, descontos, frete, serviços adicionais e total geral destacado; observações e condições; Pix (opcional) e assinaturas Emitente/Cliente; rodapé "Página X de Y" em todas as páginas.
+- **Paginação sem cortar blocos** (equivalente a `break-inside: avoid`): item, totais, Pix e assinaturas medem a própria altura e vão inteiros para a próxima página, que repete o cabeçalho de continuação e as colunas.
+- **Ações agrupadas no pedido:** "Gerar PDF" e "Enviar no WhatsApp" lado a lado; "Editar" e "Duplicar" em outro grupo. No celular com Web Share de arquivos, o próprio PDF é compartilhado com a mensagem; no desktop, abre `wa.me` com mensagem profissional (resumo, total e validade, link público quando ativo) e baixa o PDF para anexar (`?download=1`).
+- **"Converter em Pedido"**: CTA primário único em orçamentos abertos. Orçamento → aprovado com a mesma guarda atômica de status e a conferência de saldo de estoque da separação, na mesma instrução (sem baixar). Validade vencida pede confirmação.
+- **Validade, frete, serviços e observações** no orçamento/pedido (`orders.valid_until`, `frete_cents`, `servicos_cents`, `observacoes`): validade visível no formulário (padrão 7 dias); frete, serviços e observações em bloco recolhível. O total do documento passa a ser itens + frete + serviços. Página pública e detalhe do pedido mostram os novos valores.
+
+### Alterado
+- `SCHEMA_VERSION = 9` (`migrateV9`, idempotente, `sqlite_master`). Orçamentos antigos sem `valid_until` seguem a regra anterior (7 dias após a criação), calculada na leitura.
+- Fotos do PDF carregadas em uma consulta (`IN`), sem N+1. "Duplicar" copia frete, serviços e observações e recebe validade nova.
+- Versão sincronizada para `1.14.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`. Decisão registrada no ADR-017.
+- Testes em `tests/commercial-document.test.mjs`.
+
+---
+
 ## [Não lançado] — Telemetria de atividade para o Health Score do Gumô Núcleo
 
 ### Adicionado
