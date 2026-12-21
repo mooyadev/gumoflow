@@ -7,6 +7,7 @@ import { computeOnboardingSteps } from "@/lib/onboarding";
 import { getOnboardingCounts } from "@/lib/onboarding-data";
 import { get } from "@/lib/db";
 import { getCompanyRole } from "@/lib/roles";
+import { todayInSaoPaulo } from "@/lib/order-commercial";
 import {
   normalizeUserThemePref,
   resolveCompanyTheme,
@@ -71,10 +72,11 @@ export default async function AppLayout({ children }) {
   let canReport = false;
   let pendingQuotes = 0;
   let lowStock = 0;
+  let dueReceivables = 0;
   let onboardingSteps = computeOnboardingSteps();
 
   if (company?.id) {
-    const [role, qRow, sRow, counts] = await Promise.all([
+    const [role, qRow, sRow, counts, dRow] = await Promise.all([
       getCompanyRole(user, company.id),
       get(
         "SELECT COUNT(*) AS total FROM orders WHERE company_id = ? AND status = 'orcamento'",
@@ -85,11 +87,20 @@ export default async function AppLayout({ children }) {
         [company.id],
       ),
       getOnboardingCounts(company.id),
+      // Parcelas em aberto vencendo hoje ou atrasadas (selo do Financeiro).
+      get(
+        `SELECT COUNT(*) AS total
+           FROM pedido_parcelas p
+           JOIN orders o ON o.id = p.pedido_id AND o.company_id = p.company_id
+          WHERE p.company_id = ? AND p.status <> 'pago' AND p.vencimento <= ? AND o.status <> 'cancelado'`,
+        [company.id, todayInSaoPaulo()],
+      ),
     ]);
     onboardingSteps = computeOnboardingSteps({ companyName: company.name, ...counts });
     canReport = role === "dono";
     pendingQuotes = Number(qRow?.total ?? 0);
     lowStock = Number(sRow?.total ?? 0);
+    dueReceivables = canReport ? Number(dRow?.total ?? 0) : 0;
   }
 
   const needsCompanySetup =
@@ -178,6 +189,7 @@ export default async function AppLayout({ children }) {
           canReport={canReport}
           pendingQuotes={pendingQuotes}
           lowStock={lowStock}
+          dueReceivables={dueReceivables}
         />
 
         <div className="sidebar-foot gf-side-foot">

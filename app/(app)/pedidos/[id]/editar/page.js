@@ -24,7 +24,8 @@ export default async function EditOrderPage({ params }) {
   const itemCostColumn = isOwner ? ", COALESCE(p.cost_cents, 0) AS cost_cents" : "";
 
   const order = await get(
-    `SELECT id, number, client_id, status, created_at, valid_until, frete_cents, servicos_cents, observacoes
+    `SELECT id, number, client_id, status, created_at, valid_until, frete_cents, servicos_cents, observacoes,
+            payment_terms, vendedor_nome, comissao_pct
        FROM orders WHERE id = ? AND company_id = ?`,
     [orderId, company.id],
   );
@@ -92,6 +93,9 @@ export default async function EditOrderPage({ params }) {
           freteCents: Number(order.frete_cents) || 0,
           servicosCents: Number(order.servicos_cents) || 0,
           observacoes: order.observacoes ?? "",
+          paymentTerms: order.payment_terms || "",
+          vendedorNome: order.vendedor_nome ?? "",
+          comissaoPct: Number(order.comissao_pct) || 0,
         }}
         showMargin={isOwner}
         canEditPrice={isOwner}

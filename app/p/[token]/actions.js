@@ -20,6 +20,7 @@ export async function approvePublicQuote(formData) {
     revalidatePath("/pedidos");
     if (result.orderId) revalidatePath(`/pedidos/${result.orderId}`);
     revalidatePath("/relatorios");
+    revalidatePath("/financeiro");
     redirect(`/p/${token}?aprovado=1`);
   }
 
