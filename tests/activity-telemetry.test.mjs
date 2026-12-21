@@ -76,7 +76,7 @@ async function seeded() {
 test("migração v8: products.updated_at e índices (company_id, updated_at), sem pragma", async () => {
   const db = createD1();
   await ensureSchema(db, {});
-  assert.equal(SCHEMA_VERSION, 10);
+  assert.equal(SCHEMA_VERSION, 11);
   const sqlOf = (name) => String(db.sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(name)?.sql ?? "");
   assert.match(sqlOf("products"), /\bupdated_at\b/);
   assert.match(sqlOf("idx_orders_company_updated"), /orders\(company_id, updated_at\)/);
@@ -156,9 +156,9 @@ test("sqliteUtcToIso: formato do datetime('now') e ISO", () => {
 
 test("produto criado/editado grava updated_at (catálogo e importação)", () => {
   const catalog = fs.readFileSync(new URL("../app/(app)/catalogo/actions.js", import.meta.url), "utf8");
-  assert.match(catalog, /active, sku, marca, ncm, min_qty, pack_multiple, updated_at\)/);
+  assert.match(catalog, /active, sku, marca, ncm, min_qty, pack_multiple, descricao, caracteristicas, updated_at\)/);
   assert.match(catalog, /pack_multiple = \?, updated_at = datetime\('now'\)/);
-  assert.match(catalog, /ncm = \?, updated_at = datetime\('now'\)/);
+  assert.match(catalog, /ncm = \?, descricao = \?, caracteristicas = \?, updated_at = datetime\('now'\)/);
   const imp = fs.readFileSync(new URL("../app/(app)/importar/actions.js", import.meta.url), "utf8");
   assert.match(imp, /min_stock, active, updated_at\)/);
 });

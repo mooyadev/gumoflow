@@ -8,6 +8,35 @@ import { get, getDB, run } from "@/lib/db";
 import { normalizePackNumber, parseTierRows, replaceTierStatements } from "@/lib/pricing";
 import { canManageCompany } from "@/lib/roles";
 import { stockStatements } from "@/lib/stock";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import {
+  deleteProductPhoto,
+  getPhotoBucket,
+  storeProductPhoto,
+  validateStoredPhoto,
+} from "@/lib/product-photo-store";
+
+async function photoBucket() {
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    return getPhotoBucket(env);
+  } catch {
+    return null;
+  }
+}
+
+// Descrição (texto livre) e características (uma por linha), vindas da embalagem
+// pela IA ou digitadas. Sempre texto simples.
+function readDescriptionFields(formData) {
+  const descricao = optional(text(formData.get("descricao")).replace(/\s+/g, " "), 500);
+  const caracteristicas = String(formData.get("caracteristicas") ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/\s+/g, " ").slice(0, 80))
+    .filter(Boolean)
+    .slice(0, 12)
+    .join("\n");
+  return { descricao, caracteristicas: caracteristicas || null };
+}
 
 const text = (value) => String(value ?? "").trim();
 
@@ -70,13 +99,21 @@ export async function createProduct(formData) {
   const stock = Math.max(0, parseInteger(formData.get("stock")));
   const minStock = Math.max(0, parseInteger(formData.get("min_stock")));
   const volume = readVolumeFields(formData, "/catalogo");
+  const description = readDescriptionFields(formData);
+
+  // Foto escolhida no cadastro (original ou padronizada com IA, já reduzida no navegador).
+  const photo = formData.get("photo");
+  const hasPhoto = photo && typeof photo !== "string" && photo.size > 0;
+  if (hasPhoto && !validateStoredPhoto({ mime: photo.type, size: photo.size }).ok) {
+    redirect("/catalogo?erro=foto");
+  }
 
   const db = await getDB();
   const statements = [
     db
       .prepare(
-        `INSERT INTO products (company_id, name, code, category, unit, price_cents, cost_cents, stock, min_stock, active, sku, marca, ncm, min_qty, pack_multiple, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, datetime('now'))`,
+        `INSERT INTO products (company_id, name, code, category, unit, price_cents, cost_cents, stock, min_stock, active, sku, marca, ncm, min_qty, pack_multiple, descricao, caracteristicas, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
       )
       .bind(
         company.id,
@@ -93,6 +130,8 @@ export async function createProduct(formData) {
         normalizeNcm(formData.get("ncm")),
         volume?.minQty ?? 1,
         volume?.packMultiple ?? 1,
+        description.descricao,
+        description.caracteristicas,
       ),
   ];
   if (volume?.tiers.length) {
@@ -118,9 +157,28 @@ export async function createProduct(formData) {
   }
 
   await db.batch(statements);
+
+  let photoSaved = true;
+  if (hasPhoto) {
+    try {
+      const created = await get("SELECT id FROM products WHERE code = ? AND company_id = ?", [code, company.id]);
+      const stored = await storeProductPhoto({
+        db,
+        bucket: await photoBucket(),
+        companyId: company.id,
+        productId: Number(created?.id),
+        bytes: new Uint8Array(await photo.arrayBuffer()),
+        mime: photo.type,
+      });
+      photoSaved = stored.ok;
+    } catch {
+      photoSaved = false;
+    }
+  }
+
   revalidatePath("/catalogo");
   revalidatePath("/pedidos/novo");
-  redirect("/catalogo?ok=produto");
+  redirect(photoSaved ? "/catalogo?ok=produto" : "/catalogo?ok=produto-sem-foto");
 }
 
 export async function updateProduct(formData) {
@@ -147,12 +205,13 @@ export async function updateProduct(formData) {
   }
 
   const volume = readVolumeFields(formData, "/catalogo");
+  const description = readDescriptionFields(formData);
   const db = await getDB();
   const update = db
     .prepare(
       `UPDATE products
           SET name = ?, code = ?, category = ?, unit = ?, price_cents = ?, cost_cents = ?, min_stock = ?, active = ?,
-              sku = ?, marca = ?, ncm = ?, updated_at = datetime('now')
+              sku = ?, marca = ?, ncm = ?, descricao = ?, caracteristicas = ?, updated_at = datetime('now')
         WHERE id = ? AND company_id = ?`,
     )
     .bind(
@@ -167,6 +226,8 @@ export async function updateProduct(formData) {
       optional(formData.get("sku"), 60),
       optional(formData.get("marca"), 80),
       normalizeNcm(formData.get("ncm")),
+      description.descricao,
+      description.caracteristicas,
       id,
       company.id,
     );
@@ -192,9 +253,6 @@ export async function updateProduct(formData) {
   redirect("/catalogo?ok=salvo");
 }
 
-const MAX_PHOTO_BYTES = 2_000_000;
-const PHOTO_TYPES = new Set(["image/jpeg", "image/png"]);
-
 export async function saveProductPhoto(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
@@ -203,30 +261,23 @@ export async function saveProductPhoto(formData) {
   }
 
   const id = parseInteger(formData.get("id"));
-  if (!(await get("SELECT id FROM products WHERE id = ? AND company_id = ?", [id, company.id]))) {
-    return { ok: false, error: "Produto não encontrado." };
-  }
-
   const file = formData.get("photo");
   if (!file || typeof file === "string" || file.size === 0) {
     return { ok: false, error: "Escolha uma imagem." };
   }
-  if (!PHOTO_TYPES.has(file.type)) {
-    return { ok: false, error: "Use uma imagem JPG ou PNG." };
-  }
-  if (file.size > MAX_PHOTO_BYTES) {
-    return { ok: false, error: "A imagem é muito grande. Use até 2 MB." };
-  }
+  const checked = validateStoredPhoto({ mime: file.type, size: file.size });
+  if (!checked.ok) return { ok: false, error: checked.error };
 
-  const bytes = await file.arrayBuffer();
-
-  await run(
-    `INSERT INTO product_images (product_id, mime, bytes, updated_at)
-     VALUES (?, ?, ?, datetime('now'))
-     ON CONFLICT(product_id) DO UPDATE SET
-       mime = excluded.mime, bytes = excluded.bytes, updated_at = datetime('now')`,
-    [id, file.type, bytes],
-  );
+  // R2 quando o binding existe; senão, BLOB no D1 (lib/product-photo-store.js).
+  const result = await storeProductPhoto({
+    db: await getDB(),
+    bucket: await photoBucket(),
+    companyId: company.id,
+    productId: id,
+    bytes: new Uint8Array(await file.arrayBuffer()),
+    mime: file.type,
+  });
+  if (!result.ok) return { ok: false, error: "Produto não encontrado." };
 
   revalidatePath("/catalogo");
   revalidatePath("/pedidos");
@@ -242,15 +293,13 @@ export async function removeProductPhoto(formData) {
   }
 
   const id = parseInteger(formData.get("id"));
-  if (!(await get("SELECT id FROM products WHERE id = ? AND company_id = ?", [id, company.id]))) {
-    return { ok: false, error: "Produto não encontrado." };
-  }
-
-  const db = await getDB();
-  await db.batch([
-    db.prepare("DELETE FROM product_images WHERE product_id = ?").bind(id),
-    db.prepare("UPDATE products SET image_url = NULL WHERE id = ?").bind(id),
-  ]);
+  const result = await deleteProductPhoto({
+    db: await getDB(),
+    bucket: await photoBucket(),
+    companyId: company.id,
+    productId: id,
+  });
+  if (!result.ok) return { ok: false, error: "Produto não encontrado." };
 
   revalidatePath("/catalogo");
   revalidatePath("/pedidos");

@@ -1,8 +1,19 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
-import { get } from "@/lib/db";
+import { getDB } from "@/lib/db";
+import { getPhotoBucket, loadProductPhoto } from "@/lib/product-photo-store";
 
 export const runtime = "nodejs";
+
+async function bucket() {
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    return getPhotoBucket(env);
+  } catch {
+    return null;
+  }
+}
 
 export async function GET(request, { params }) {
   const user = await requireUser();
@@ -11,18 +22,20 @@ export async function GET(request, { params }) {
   const productId = Number(resolvedParams?.id);
   if (!Number.isInteger(productId)) return new Response("Produto inválido", { status: 400 });
 
-  const row = await get(
-    `SELECT pi.mime, pi.bytes, pi.updated_at
-       FROM product_images pi
-       JOIN products p ON p.id = pi.product_id
-      WHERE pi.product_id = ? AND p.company_id = ?`,
-    [productId, company.id],
-  );
-  if (!row) return new Response("Foto não encontrada", { status: 404 });
+  // Foto no R2 (chave por conteúdo) ou BLOB no D1, sempre da empresa ativa.
+  const photo = await loadProductPhoto({
+    db: await getDB(),
+    bucket: await bucket(),
+    companyId: company.id,
+    productId,
+  });
+  if (!photo) return new Response("Foto não encontrada", { status: 404 });
 
-  const etag = `W/"prod-${productId}-${row.updated_at || "1"}"`;
+  const etag = photo.hash ? `"${photo.hash.slice(0, 32)}"` : `W/"prod-${productId}-${photo.updatedAt || "1"}"`;
+  // A URL da tela leva ?v=<versão>: com ela, o navegador guarda a foto por 1 ano.
+  const versioned = new URL(request.url).searchParams.has("v");
   const cacheHeaders = {
-    "Cache-Control": "private, max-age=3600",
+    "Cache-Control": versioned ? "private, max-age=31536000, immutable" : "private, max-age=3600",
     ETag: etag,
   };
 
@@ -30,12 +43,10 @@ export async function GET(request, { params }) {
     return new Response(null, { status: 304, headers: cacheHeaders });
   }
 
-  // O D1 devolve o BLOB como uma lista de bytes.
-  const bytes = row.bytes instanceof ArrayBuffer ? new Uint8Array(row.bytes) : Uint8Array.from(row.bytes);
-
-  return new Response(bytes, {
+  return new Response(photo.bytes, {
     headers: {
-      "Content-Type": row.mime || "image/jpeg",
+      "Content-Type": photo.mime || "image/jpeg",
+      "X-Content-Type-Options": "nosniff",
       ...cacheHeaders,
     },
   });

@@ -14,6 +14,7 @@ export const metadata = { title: "Catálogo — Gumô Flow" };
 
 const MESSAGES = {
   produto: "Produto criado.",
+  "produto-sem-foto": "Produto criado, mas a foto não foi salva. Envie de novo em Editar.",
   salvo: "Produto atualizado.",
   estoque: "Estoque ajustado.",
 };
@@ -24,6 +25,7 @@ const ERRORS = {
   ajuste: "Digite uma quantidade de ajuste diferente de zero.",
   negativo: "O ajuste deixaria o estoque negativo.",
   dono: "Só o dono da empresa pode mudar o catálogo.",
+  foto: "A foto precisa ser JPG ou PNG de até 950 KB. Nada foi salvo; tente de novo.",
   "faixa-qtd": "Cada faixa de atacado precisa de uma quantidade a partir de 2.",
   "faixa-preco": "Informe o preço unitário de cada faixa de atacado.",
   "faixa-repetida": "Duas faixas de atacado com a mesma quantidade. Use quantidades diferentes.",
@@ -49,7 +51,7 @@ export default async function CatalogPage({ searchParams }) {
   const costColumn = canEdit ? ", p.cost_cents" : "";
   const allProducts = await all(
     `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.min_stock, p.active,
-            p.sku, p.marca, p.ncm, p.min_qty, p.pack_multiple, p.image_url${costColumn},
+            p.sku, p.marca, p.ncm, p.min_qty, p.pack_multiple, p.image_url, p.descricao, p.caracteristicas${costColumn},
             CASE WHEN pi.product_id IS NOT NULL THEN 1 ELSE 0 END AS has_image,
             pi.updated_at AS image_updated_at
        FROM products p
@@ -226,7 +228,10 @@ export default async function CatalogPage({ searchParams }) {
             <span className="gf-create-title">+ Novo produto</span>
             <span className="gf-create-hint">Cadastre item, preço e estoque inicial</span>
           </summary>
-          <form action={createProduct} className="form-grid gf-create-form">
+          <form action={createProduct} id="novo-produto-form" className="form-grid gf-create-form">
+            <div className="span-all">
+              <ProductPhotoForm mode="create" targetFormId="novo-produto-form" />
+            </div>
             <label className="field span-2">
               <span>Nome</span>
               <input name="name" required placeholder="Ex.: Lanterna LED 300 lm" />
@@ -241,7 +246,15 @@ export default async function CatalogPage({ searchParams }) {
             </label>
             <label className="field">
               <span>Unidade</span>
-              <input name="unit" placeholder="un" />
+              <input name="unit" placeholder="un" maxLength={10} />
+            </label>
+            <label className="field span-all">
+              <span>Descrição</span>
+              <textarea name="descricao" rows={2} maxLength={500} placeholder="Ex.: Lanterna recarregável com 3 modos de luz." />
+            </label>
+            <label className="field span-all">
+              <span>Características (uma por linha)</span>
+              <textarea name="caracteristicas" rows={3} placeholder={"300 lúmens\nBateria 18650"} />
             </label>
             <label className="field">
               <span>Preço (R$)</span>
@@ -343,6 +356,7 @@ export default async function CatalogPage({ searchParams }) {
 
                   <h3 className="gf-item-title">{product.name}</h3>
                   {product.marca && <span className="muted small">{product.marca}</span>}
+                  {product.descricao && <p className="muted small gf-item-desc">{product.descricao}</p>}
                   {(tiersByProduct.has(Number(product.id)) || Number(product.pack_multiple) > 1) && (
                     <span className="gf-volume-chips">
                       {tiersByProduct.has(Number(product.id)) && (
@@ -379,12 +393,18 @@ export default async function CatalogPage({ searchParams }) {
                       <summary>Editar e ajustar estoque</summary>
 
                       <ProductPhotoForm
+                        mode="edit"
                         id={product.id}
                         hasPhoto={Boolean(src)}
                         currentPhotoUrl={src || ""}
+                        targetFormId={`produto-form-${product.id}`}
                       />
 
-                      <form action={updateProduct} className="stack photo-divider">
+                      <form
+                        action={updateProduct}
+                        id={`produto-form-${product.id}`}
+                        className="stack photo-divider"
+                      >
                         <input type="hidden" name="id" value={product.id} />
                         <label className="field">
                           <span>Nome</span>
@@ -401,7 +421,15 @@ export default async function CatalogPage({ searchParams }) {
                           </label>
                           <label className="field">
                             <span>Unidade</span>
-                            <input name="unit" defaultValue={product.unit} />
+                            <input name="unit" defaultValue={product.unit} maxLength={10} />
+                          </label>
+                          <label className="field span-all">
+                            <span>Descrição</span>
+                            <textarea name="descricao" rows={2} maxLength={500} defaultValue={product.descricao ?? ""} />
+                          </label>
+                          <label className="field span-all">
+                            <span>Características (uma por linha)</span>
+                            <textarea name="caracteristicas" rows={3} defaultValue={product.caracteristicas ?? ""} />
                           </label>
                           <label className="field">
                             <span>Preço (R$)</span>

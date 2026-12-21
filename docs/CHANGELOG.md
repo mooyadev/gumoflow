@@ -4,6 +4,24 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.16.0] — Cadastro de produto por foto com IA (estúdio #FFFFFF 1:1 e leitura da embalagem)
+
+### Adicionado
+- **Padronizar foto com IA** no cadastro e na edição do produto (só dono): foto de estúdio com fundo branco `#FFFFFF`, 1:1 e centralizada, preservando rótulo e proporções. Prévia **Antes vs. Depois** para aprovar a padronizada ou manter a original antes de salvar.
+- **Leitura da embalagem** (`POST /api/produtos/ler-embalagem`): sugestões de nome, descrição, marca, unidade e características em campos limpos (sem Markdown). Campo vazio é preenchido; campo já preenchido só muda com "Usar sugestão".
+- **Feedback por etapas** ("Removendo fundo…" → "Lendo embalagem…") com skeleton na prévia, e **"Tentar novamente"** em erro transitório (503/429), sem perder o rascunho; "Pular leitura" se só a leitura falhar.
+- Campos **Descrição** e **Características** no produto (`products.descricao`, `products.caracteristicas`), com a descrição no card do catálogo.
+- **Armazenamento de fotos no R2** (`lib/product-photo-store.js`), ativado pelo binding `PRODUCT_PHOTOS`: chave por conteúdo (SHA-256), cache imutável e D1 só com metadados; sem o binding, segue no D1.
+
+### Alterado
+- Cada chamada de IA da foto conta 1 uso na cota mensal da empresa (`ai_monthly_limit`) e respeita `GUMO_IA_ENABLED`; antes, a padronização não contava cota nem tinha retry.
+- Foto final otimizada no navegador: JPEG 1024px ≤ 900 KB; `/produtos/[id]/foto` com cache de 1 ano quando a URL é versionada (`?v=`). PDF comercial lê fotos do R2 ou do D1.
+- `SCHEMA_VERSION = 11` (`migrateV11`, idempotente, `sqlite_master`): `products.descricao`, `products.caracteristicas`, `product_images.r2_key`, `content_hash`, `size_bytes` (ADR-019).
+- Versão sincronizada para `1.16.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Testes em `tests/product-photo-ai.test.mjs` (saneamento, sugestões, retry 503/429, cota da empresa, R2/D1 e isolamento por empresa).
+
+---
+
 ## [1.15.0] — Condições de pagamento, recebíveis, estoque baixo e comissão por vendedor
 
 ### Adicionado

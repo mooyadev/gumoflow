@@ -200,7 +200,7 @@ test("recebíveis: situação da parcela e filtro padrão", () => {
 // ---------------------------------------------------------------------------
 test("migração v10: colunas do pedido, tabela de parcelas com CHECK e subida a partir da v9", async () => {
   const db = await freshDb();
-  assert.equal(SCHEMA_VERSION, 10);
+  assert.equal(SCHEMA_VERSION, 11);
   const orders = String(one(db, "SELECT sql FROM sqlite_master WHERE name = 'orders'").sql);
   assert.match(orders, /\bpayment_terms TEXT/);
   assert.match(orders, /\bvendedor_nome TEXT/);
@@ -216,7 +216,7 @@ test("migração v10: colunas do pedido, tabela de parcelas com CHECK e subida a
   run(db, "DROP TABLE pedido_parcelas");
   run(db, "UPDATE app_meta SET value = '9' WHERE key = 'schema_version'");
   await ensureSchema(db, {});
-  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "10");
+  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "11");
   assert.ok(one(db, "SELECT name FROM sqlite_master WHERE name = 'pedido_parcelas'"));
 });
 
