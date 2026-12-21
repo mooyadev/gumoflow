@@ -181,7 +181,7 @@ test("WhatsApp: mensagem profissional com resumo, total e validade", () => {
 // ---------------------------------------------------------------------------
 test("migração v9: colunas do documento e subida a partir da v8", async () => {
   const db = await freshDb();
-  assert.equal(SCHEMA_VERSION, 10);
+  assert.equal(SCHEMA_VERSION, 11);
   const sql = String(one(db, "SELECT sql FROM sqlite_master WHERE name = 'orders'").sql);
   assert.match(sql, /\bvalid_until TEXT/);
   assert.match(sql, /\bfrete_cents INTEGER NOT NULL DEFAULT 0/);
@@ -189,7 +189,7 @@ test("migração v9: colunas do documento e subida a partir da v8", async () => 
   assert.match(sql, /\bobservacoes TEXT/);
   run(db, "UPDATE app_meta SET value = '8' WHERE key = 'schema_version'");
   await ensureSchema(db, {});
-  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "10");
+  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "11");
 });
 
 test("orçamento: total inclui frete e serviços; editar sem extras mantém os valores", async () => {
