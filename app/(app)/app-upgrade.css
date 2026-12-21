@@ -4954,6 +4954,95 @@ body:has(.gf-app-v2[data-theme="dark"]) {
   cursor: pointer;
 }
 
+.gf-app-v2 .cnpj-lookup-apply:disabled {
+  color: var(--text-faint);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* Sugestão de contato da Receita + complemento Google Maps (sob demanda) */
+.gf-app-v2 .cnpj-contact-suggestion,
+.gf-app-v2 .cnpj-places-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px dashed var(--border);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.gf-app-v2 .cnpj-contact-values,
+.gf-app-v2 .cnpj-places-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
+.gf-app-v2 .cnpj-contact-hint,
+.gf-app-v2 .cnpj-places-result small {
+  flex-basis: 100%;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.gf-app-v2 .cnpj-places {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gf-app-v2 .cnpj-places-btn {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gf-app-v2 .cnpj-places-btn:hover:not(:disabled) {
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
+.gf-app-v2 .cnpj-places-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.gf-app-v2 .cnpj-places-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.gf-app-v2 .cnpj-places-phone a,
+.gf-app-v2 .cnpj-places-attribution a {
+  color: inherit;
+}
+
+.gf-app-v2 .cnpj-places-result.is-limit,
+.gf-app-v2 .cnpj-places-result.is-error {
+  border-style: solid;
+  border-color: var(--warn-border);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
 @media (max-width: 420px) {
   .gf-app-v2 .cnpj-lookup-btn span:last-child {
     font-size: 12px;
