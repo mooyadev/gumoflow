@@ -186,8 +186,8 @@ test("helpers de dinheiro e percentual: centavos inteiros, vírgula brasileira",
 // ---------------------------------------------------------------------------
 test("migração v6: colunas, tabela e índice único criados só via sqlite_master", async () => {
   const db = await freshDb();
-  assert.equal(SCHEMA_VERSION, 7);
-  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "7");
+  assert.equal(SCHEMA_VERSION, 8);
+  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, String(SCHEMA_VERSION));
   const sqlOf = (name) => String(one(db, "SELECT sql FROM sqlite_master WHERE name = ?", name)?.sql ?? "");
   for (const col of ["default_discount_pct", "inscricao_estadual", "ponto_referencia"]) {
     assert.match(sqlOf("clients"), new RegExp(col));
@@ -209,7 +209,7 @@ test("migração v6: banco na v5 sobe só o passo incremental e preserva dados",
   run(db, "UPDATE app_meta SET value = '5' WHERE key = 'schema_version'");
 
   await ensureSchema(db, {});
-  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "7");
+  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, String(SCHEMA_VERSION));
   assert.equal(one(db, "SELECT COUNT(*) AS n FROM products WHERE company_id = ?", seed.companyId).n, 3);
   assert.ok(one(db, "SELECT name FROM sqlite_master WHERE name = 'cliente_produto_precos'"));
   // Idempotente: rodar de novo não quebra.

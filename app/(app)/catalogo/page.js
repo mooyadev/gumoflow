@@ -3,10 +3,12 @@ import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { getCompanyRole } from "@/lib/roles";
 import { brl } from "@/lib/format";
-import { all } from "@/lib/db";
+import { all, getDB } from "@/lib/db";
+import { loadProductTiers } from "@/lib/pricing";
 import { photoUrl } from "@/lib/photo";
 import { adjustStock, createProduct, updateProduct } from "./actions";
 import ProductPhotoForm from "./product-photo";
+import VolumeFields from "./volume-fields";
 
 export const metadata = { title: "Catálogo — Gumô Flow" };
 
@@ -22,6 +24,10 @@ const ERRORS = {
   ajuste: "Digite uma quantidade de ajuste diferente de zero.",
   negativo: "O ajuste deixaria o estoque negativo.",
   dono: "Só o dono da empresa pode mudar o catálogo.",
+  "faixa-qtd": "Cada faixa de atacado precisa de uma quantidade a partir de 2.",
+  "faixa-preco": "Informe o preço unitário de cada faixa de atacado.",
+  "faixa-repetida": "Duas faixas de atacado com a mesma quantidade. Use quantidades diferentes.",
+  "faixa-limite": "Use até 10 faixas de atacado por produto.",
 };
 
 function formatBRLParts(cents) {
@@ -43,7 +49,7 @@ export default async function CatalogPage({ searchParams }) {
   const costColumn = canEdit ? ", p.cost_cents" : "";
   const allProducts = await all(
     `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.min_stock, p.active,
-            p.sku, p.marca, p.ncm, p.image_url${costColumn},
+            p.sku, p.marca, p.ncm, p.min_qty, p.pack_multiple, p.image_url${costColumn},
             CASE WHEN pi.product_id IS NOT NULL THEN 1 ELSE 0 END AS has_image,
             pi.updated_at AS image_updated_at
        FROM products p
@@ -52,6 +58,8 @@ export default async function CatalogPage({ searchParams }) {
       ORDER BY p.category, p.name`,
     [company.id],
   );
+
+  const tiersByProduct = await loadProductTiers(await getDB(), company.id);
 
   const totalProducts = allProducts.length;
   const lowStockCount = allProducts.filter((p) => p.stock <= p.min_stock).length;
@@ -268,6 +276,7 @@ export default async function CatalogPage({ searchParams }) {
                 </label>
               </div>
             </details>
+            <VolumeFields idPrefix="novo-produto" />
             <div className="span-all">
               <button type="submit" className="btn btn-primary">
                 Criar produto
@@ -327,6 +336,20 @@ export default async function CatalogPage({ searchParams }) {
 
                   <h3 className="gf-item-title">{product.name}</h3>
                   {product.marca && <span className="muted small">{product.marca}</span>}
+                  {(tiersByProduct.has(Number(product.id)) || Number(product.pack_multiple) > 1) && (
+                    <span className="gf-volume-chips">
+                      {tiersByProduct.has(Number(product.id)) && (
+                        <span className="gf-price-badge is-volume">
+                          Atacado a partir de {tiersByProduct.get(Number(product.id))[0].min_qty}
+                        </span>
+                      )}
+                      {Number(product.pack_multiple) > 1 && (
+                        <span className="gf-price-badge">
+                          Caixa c/ {product.pack_multiple} {product.unit || "un"}
+                        </span>
+                      )}
+                    </span>
+                  )}
 
                   <div className="gf-price-row">
                     <span className="gf-item-price">{brl(product.price_cents)}</span>
@@ -422,6 +445,14 @@ export default async function CatalogPage({ searchParams }) {
                               </label>
                             </div>
                           </details>
+                          <VolumeFields
+                            idPrefix={`produto-${product.id}`}
+                            tiers={tiersByProduct.get(Number(product.id)) ?? []}
+                            minQty={product.min_qty}
+                            packMultiple={product.pack_multiple}
+                            unit={product.unit}
+                            basePriceCents={product.price_cents}
+                          />
                           <label className="field checkbox span-all">
                             <input type="checkbox" name="active" value="1" defaultChecked />
                             <span>Produto ativo</span>

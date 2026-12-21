@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
-import { all } from "@/lib/db";
+import { all, getDB } from "@/lib/db";
+import { loadProductTiers } from "@/lib/pricing";
 import { getCompanyRole } from "@/lib/roles";
 import NewOrderForm from "./new-order-form";
 
@@ -18,14 +19,17 @@ export default async function NewOrderPage() {
     "SELECT id, name FROM clients WHERE company_id = ? AND active = 1 ORDER BY name",
     [company.id],
   );
-  const products = await all(
+  const rows = await all(
     `SELECT p.id, p.name, p.code, p.category, p.unit, p.price_cents, p.stock, p.image_url${costColumn},
+            p.min_qty, p.pack_multiple,
             EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id = p.id) AS has_image
        FROM products p
       WHERE p.company_id = ? AND p.active = 1
       ORDER BY p.name`,
     [company.id],
   );
+  const tiers = await loadProductTiers(await getDB(), company.id);
+  const products = rows.map((product) => ({ ...product, tiers: tiers.get(Number(product.id)) ?? [] }));
 
   return (
     <>

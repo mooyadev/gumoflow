@@ -2023,3 +2023,73 @@ input::placeholder {
   font-weight: 600;
   color: var(--text-soft);
 }
+
+/* ------------------------------------------------------------------
+   Atacado e embalagem (v1.13.0)
+------------------------------------------------------------------- */
+.gf-price-badge.is-volume {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent-text, var(--accent));
+}
+.gf-line-saving {
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 600;
+}
+.gf-line-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+.gf-line-hint .gf-link-btn {
+  margin-top: 0;
+}
+.gf-line-hint.is-warn > span {
+  color: var(--warn);
+  font-weight: 600;
+}
+.gf-volume-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.gf-summary-count {
+  font-weight: 500;
+}
+.gf-tiers {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.gf-tiers-help {
+  margin: 0;
+}
+.gf-tiers > .btn {
+  justify-self: start;
+}
+.gf-tier-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 64px;
+  gap: 10px;
+  align-items: end;
+}
+.gf-tier-pct {
+  padding-bottom: 10px;
+  color: var(--ok);
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 480px) {
+  .gf-tier-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .gf-tier-pct {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+}

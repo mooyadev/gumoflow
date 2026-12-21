@@ -1,4 +1,4 @@
-// Telemetria de atividade para o Health Score do Gumô Núcleo (migração v7):
+// Telemetria de atividade para o Health Score do Gumô Núcleo (migração v8):
 // última atividade e ações em 7 dias por empresa (pedidos + produtos), via índices
 // (company_id, updated_at), sem expor nomes de clientes/produtos nem valores.
 import test from "node:test";
@@ -73,21 +73,21 @@ async function seeded() {
   return { db, ids: { ativa, parada, nova } };
 }
 
-test("migração v7: products.updated_at e índices (company_id, updated_at), sem pragma", async () => {
+test("migração v8: products.updated_at e índices (company_id, updated_at), sem pragma", async () => {
   const db = createD1();
   await ensureSchema(db, {});
-  assert.equal(SCHEMA_VERSION, 7);
+  assert.equal(SCHEMA_VERSION, 8);
   const sqlOf = (name) => String(db.sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(name)?.sql ?? "");
   assert.match(sqlOf("products"), /\bupdated_at\b/);
   assert.match(sqlOf("idx_orders_company_updated"), /orders\(company_id, updated_at\)/);
   assert.match(sqlOf("idx_products_company_updated"), /products\(company_id, updated_at\)/);
 
-  // Banco v6 sobe só o passo incremental.
+  // Banco v7 sobe só o passo incremental (v8).
   db.sqlite.exec("DROP INDEX idx_orders_company_updated");
-  run(db, "UPDATE app_meta SET value = '6' WHERE key = 'schema_version'");
+  run(db, "UPDATE app_meta SET value = '7' WHERE key = 'schema_version'");
   await ensureSchema(db, {});
   assert.ok(sqlOf("idx_orders_company_updated"));
-  assert.equal(db.sqlite.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get().value, "7");
+  assert.equal(db.sqlite.prepare("SELECT value FROM app_meta WHERE key = 'schema_version'").get().value, "8");
 
   const src = fs.readFileSync(new URL("../lib/db.js", import.meta.url), "utf8");
   assert.equal(/PRAGMA\s/i.test(src), false);
@@ -156,7 +156,8 @@ test("sqliteUtcToIso: formato do datetime('now') e ISO", () => {
 
 test("produto criado/editado grava updated_at (catálogo e importação)", () => {
   const catalog = fs.readFileSync(new URL("../app/(app)/catalogo/actions.js", import.meta.url), "utf8");
-  assert.match(catalog, /active, sku, marca, ncm, updated_at\)/);
+  assert.match(catalog, /active, sku, marca, ncm, min_qty, pack_multiple, updated_at\)/);
+  assert.match(catalog, /pack_multiple = \?, updated_at = datetime\('now'\)/);
   assert.match(catalog, /ncm = \?, updated_at = datetime\('now'\)/);
   const imp = fs.readFileSync(new URL("../app/(app)/importar/actions.js", import.meta.url), "utf8");
   assert.match(imp, /min_stock, active, updated_at\)/);

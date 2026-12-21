@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { get, getDB, run } from "@/lib/db";
+import { normalizePackNumber, parseTierRows, replaceTierStatements } from "@/lib/pricing";
 import { canManageCompany } from "@/lib/roles";
 import { stockStatements } from "@/lib/stock";
 
@@ -38,6 +39,18 @@ function parseInteger(input, fallback = 0) {
   return Number.isInteger(value) ? value : fallback;
 }
 
+// Bloco "Atacado e Embalagem": só mexe nas faixas se o formulário trouxe o bloco.
+function readVolumeFields(formData, back) {
+  if (!formData.has("volume_fields")) return null;
+  const parsed = parseTierRows(formData.getAll("tier_qty"), formData.getAll("tier_price"));
+  if (!parsed.ok) redirect(`${back}?erro=${parsed.code}`);
+  return {
+    minQty: normalizePackNumber(formData.get("min_qty")),
+    packMultiple: normalizePackNumber(formData.get("pack_multiple")),
+    tiers: parsed.tiers,
+  };
+}
+
 export async function createProduct(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
@@ -56,13 +69,14 @@ export async function createProduct(formData) {
   const cost = Math.max(0, parseMoney(formData.get("cost")));
   const stock = Math.max(0, parseInteger(formData.get("stock")));
   const minStock = Math.max(0, parseInteger(formData.get("min_stock")));
+  const volume = readVolumeFields(formData, "/catalogo");
 
   const db = await getDB();
   const statements = [
     db
       .prepare(
-        `INSERT INTO products (company_id, name, code, category, unit, price_cents, cost_cents, stock, min_stock, active, sku, marca, ncm, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, datetime('now'))`,
+        `INSERT INTO products (company_id, name, code, category, unit, price_cents, cost_cents, stock, min_stock, active, sku, marca, ncm, min_qty, pack_multiple, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, datetime('now'))`,
       )
       .bind(
         company.id,
@@ -77,8 +91,21 @@ export async function createProduct(formData) {
         optional(formData.get("sku"), 60),
         optional(formData.get("marca"), 80),
         normalizeNcm(formData.get("ncm")),
+        volume?.minQty ?? 1,
+        volume?.packMultiple ?? 1,
       ),
   ];
+  if (volume?.tiers.length) {
+    statements.push(
+      ...replaceTierStatements(
+        db,
+        company.id,
+        "SELECT id FROM products WHERE code = ? AND company_id = ?",
+        [code, company.id],
+        volume.tiers,
+      ),
+    );
+  }
 
   if (stock > 0) {
     statements.push(
@@ -119,12 +146,16 @@ export async function updateProduct(formData) {
     redirect("/catalogo?erro=codigo");
   }
 
-  await run(
-    `UPDATE products
-        SET name = ?, code = ?, category = ?, unit = ?, price_cents = ?, cost_cents = ?, min_stock = ?, active = ?,
-            sku = ?, marca = ?, ncm = ?, updated_at = datetime('now')
-      WHERE id = ? AND company_id = ?`,
-    [
+  const volume = readVolumeFields(formData, "/catalogo");
+  const db = await getDB();
+  const update = db
+    .prepare(
+      `UPDATE products
+          SET name = ?, code = ?, category = ?, unit = ?, price_cents = ?, cost_cents = ?, min_stock = ?, active = ?,
+              sku = ?, marca = ?, ncm = ?, updated_at = datetime('now')
+        WHERE id = ? AND company_id = ?`,
+    )
+    .bind(
       name,
       code,
       text(formData.get("category")) || "Geral",
@@ -138,8 +169,23 @@ export async function updateProduct(formData) {
       normalizeNcm(formData.get("ncm")),
       id,
       company.id,
-    ],
-  );
+    );
+  const statements = [update];
+  if (volume) {
+    statements.push(
+      db
+        .prepare("UPDATE products SET min_qty = ?, pack_multiple = ?, updated_at = datetime('now') WHERE id = ? AND company_id = ?")
+        .bind(volume.minQty, volume.packMultiple, id, company.id),
+      ...replaceTierStatements(
+        db,
+        company.id,
+        "SELECT id FROM products WHERE id = ? AND company_id = ?",
+        [id, company.id],
+        volume.tiers,
+      ),
+    );
+  }
+  await db.batch(statements);
 
   revalidatePath("/catalogo");
   revalidatePath("/pedidos/novo");

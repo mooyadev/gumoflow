@@ -7,10 +7,10 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 ## [Não lançado] — Telemetria de atividade para o Health Score do Gumô Núcleo
 
 ### Adicionado
-- **`GET /api/internal/ai-usage`:** campos aditivos `activity_window_days` (7) e `activity[]` com todas as empresas — `company_id`, `company_name`, `onboarded_at`, `last_activity_at`, `last_activity_kind` (`pedido` | `produto`) e `actions_7d`. O contrato antigo (`companies[]`) não muda (`lib/internal-ai-usage.js`, ADR-015).
+- **`GET /api/internal/ai-usage`:** campos aditivos `activity_window_days` (7) e `activity[]` com todas as empresas — `company_id`, `company_name`, `onboarded_at`, `last_activity_at`, `last_activity_kind` (`pedido` | `produto`) e `actions_7d`. O contrato antigo (`companies[]`) não muda (`lib/internal-ai-usage.js`, ADR-016).
 
 ### Alterado
-- `SCHEMA_VERSION = 7` (`migrateV7`): `products.updated_at`, gravado ao criar/editar no catálogo e ao importar, e índices `(company_id, updated_at)` em `orders` e `products`.
+- `SCHEMA_VERSION = 8` (`migrateV8`): `products.updated_at`, gravado ao criar/editar no catálogo e ao importar, e índices `(company_id, updated_at)` em `orders` e `products`.
 - Testes em `tests/activity-telemetry.test.mjs` (inclui o plano de execução usando os índices).
 
 ## [Não lançado] — Contato da Receita e telefone comercial pelo Google Maps
@@ -20,6 +20,26 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 - **`/clientes`:** o telefone da Receita deixa de ser autopreenchido; aparece como sugestão com o aviso "Dados da Receita — confirme se não é o contato do contador." e o botão "Usar este contato".
 - **`POST /api/cnpj/[cnpj]/google-places` (autenticado):** botão "Buscar telefone comercial (Google Maps)" via Google Places API (New) Text Search, só sob demanda. Secret `GOOGLE_PLACES_API_KEY`; trava global de 30 consultas/dia em D1 (`google_places_daily_quota`, só dia + contador); resultado nunca gravado (`Cache-Control: no-store`) e exibido com "Fonte: Google Maps" (`lib/google-places.js`, ADR-014).
 - Testes em `tests/google-places.test.mjs` e `tests/cnpj.test.mjs`.
+
+---
+
+## [1.13.0] — Atacado por quantidade e embalagem (caixa fechada / pedido mínimo)
+
+### Adicionado
+- **Faixas de preço por quantidade (`produto_faixas_preco`):** `company_id`, `produto_id`, `min_qty` (≥ 2) e `unit_price_cents`, com índice único `(company_id, produto_id, min_qty)`. A faixa alcançada pela quantidade da linha entra na engine de preços (`lib/pricing.js`) e **só vence quando é mais vantajosa** que o preço do cliente (regra específica, desconto padrão ou catálogo). Empate mantém a regra do cliente; preço editado no pedido continua acima de tudo.
+- **Origem "Atacado"** (`price_source = 'volume'`): badge na linha e no detalhe do pedido, com a economia da linha e, quando superou uma regra do cliente, "vs preço fixo"/"vs desc. cliente". Tooltip mostra a faixa e o preço superado.
+- **Embalagem e pedido mínimo (`products.min_qty`, `products.pack_multiple`):** sem bloqueio (Lei de Postel). Fora do múltiplo, a linha mostra "Caixa com 12 un · Ajustar para 24 un"; abaixo do mínimo, "Pedido mínimo: 10 un · Ajustar para 10 un" — ajuste em 1 clique. O produto entra no orçamento já na quantidade válida e os botões −/+ andam de caixa em caixa. O servidor aceita a quantidade digitada.
+- **Dica de próximo degrau:** uma única dica por linha (embalagem tem prioridade) — "Leve +2 un para R$ 1,80/un" — respeitando a caixa fechada.
+- **Cadastro do produto:** seção colapsável **"Atacado e Embalagem"** com pedido mínimo, múltiplo da embalagem e 3 faixas sugeridas (+ Faixa, até 10), mostrando o % sobre o catálogo. Selos "Atacado a partir de N" e "Caixa c/ N" no card do catálogo.
+
+### Alterado
+- `SCHEMA_VERSION = 7` (`migrateV7`, idempotente, `sqlite_master`). Bancos v3–v6 rodam só os passos incrementais. Decisão registrada no ADR-015.
+- `loadCompanyProducts` traz as faixas na mesma consulta (sem N+1).
+- Exclusão de login apaga as faixas das empresas removidas.
+- Versão sincronizada para `1.13.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Testes em `tests/volume-pricing.test.mjs` (faixas, precedência contra a tabela do cliente, múltiplos, pedido mínimo, migração v6→v7 e multi-empresa).
+
+---
 
 ## [1.12.0] — Tabela de preço por cliente (B2B) e dados comerciais/fiscais
 
