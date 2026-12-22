@@ -29,6 +29,7 @@ import { UserMenu } from "./user-menu";
 import { GumoIADrawer } from "@/components/gumo-ia-drawer";
 import { ThemeSync } from "./theme-sync";
 import "./app-upgrade.css";
+import { CheckIcon } from "@/components/icons";
 
 function initials(name) {
   return String(name || "?")
@@ -164,7 +165,7 @@ export default async function AppLayout({ children }) {
                       className={item.id === company.id ? "company-pick in-use" : "company-pick"}
                     >
                       <span>{companyLabel(item.name)}</span>
-                      {item.id === company.id && <span aria-hidden="true">✓</span>}
+                      {item.id === company.id && <CheckIcon />}
                     </button>
                   </form>
                 ))}

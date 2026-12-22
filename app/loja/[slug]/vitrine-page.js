@@ -7,6 +7,7 @@ import { nextTierHint, suggestedQuantity } from "@/lib/pricing";
 import { buildStoreWhatsAppUrl } from "@/lib/whatsapp";
 import { CarrinhoDrawer } from "./carrinho-drawer";
 import { CheckoutModal } from "./checkout-modal";
+import { CheckIcon } from "@/components/icons";
 
 // ---------------------------------------------------------------------------
 // Card de produto
@@ -92,7 +93,7 @@ function ProdutoCard({ product, exibirPreco, onAdd }) {
             onClick={handleAdd}
             disabled={adding}
           >
-            {adding ? "✓" : "+ Adicionar"}
+            {adding ? <><CheckIcon /> Adicionado</> : "+ Adicionar"}
           </button>
         </div>
       </div>

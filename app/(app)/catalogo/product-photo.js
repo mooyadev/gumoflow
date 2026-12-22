@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { runPhotoAiSteps, stepsToRun } from "@/lib/product-ai-steps";
 import { planSuggestions } from "@/lib/product-ai-text";
 import { removeProductPhoto, saveProductPhoto } from "./actions";
+import { SparklesIcon } from "@/components/icons";
 
 const MAX_SIDE = 1024;
 const MAX_BYTES = 900_000; // abaixo do limite de 1 MB das Server Actions
@@ -365,7 +366,7 @@ export default function ProductPhotoForm({
             {originalUrl ? "Trocar foto" : "Enviar ou tirar foto"}
           </button>
           <button type="button" className="btn btn-sm gf-ai-btn" onClick={startAi} disabled={busy}>
-            {running ? "Processando…" : "✨ Padronizar foto com IA"}
+            {running ? "Processando…" : <><SparklesIcon /> Padronizar foto com IA</>}
           </button>
           {mode === "edit" && source && (!steps.fundo || steps.fundo === "error") && (
             <button type="button" className="btn btn-sm btn-primary" onClick={() => saveFile(source.file, "Foto atualizada.")} disabled={busy}>
