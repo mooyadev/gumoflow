@@ -4,6 +4,19 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.20.2] — Diagnóstico da Foto com IA
+
+### Corrigido
+- **Erro da Gemini na foto com IA não deixava rastro:** cada tentativa com falha gera um `console.error` em JSON (`event: "gemini_generate_content_error"`) com `model`, `upstreamStatus`, `upstreamCode`, `upstreamMessage`, `quotaIds`, `attempt` e `durationMs`. Chave de API e base64 são removidos do texto.
+- **Falha em "Removendo fundo" travava "Lendo embalagem":** a leitura segue com a foto original. Tentar o fundo de novo não relê nem cobra a leitura outra vez. Se a recusa vale para as duas etapas (cota da empresa, IA desligada, sessão), a leitura aparece como "não executada".
+- **Edição do produto:** "Salvar esta foto" continua disponível quando a padronização falha.
+
+### Alterado
+- **Códigos distintos no 503:** `transient` (sobrecarga ou limite por minuto, com "Tentar novamente"), `provider_quota` (cota diária, plano sem cota ou faturamento no provedor) e `model_unavailable` (404 do modelo). Os dois últimos não oferecem "Tentar novamente". O 404 antes saía como `502 ai_error`.
+- Ver ADR-025. Versão sincronizada para `1.20.2`. Testes em `tests/product-photo-ai.test.mjs`.
+
+---
+
 ## [1.20.1] — Hardening da Vitrine Pública e do Upgrade de Schema
 
 ### Corrigido

@@ -4,6 +4,7 @@
 // (mode="edit"). Fluxo: escolher/tirar a foto → "Padronizar foto com IA" →
 // etapas "Removendo fundo…" → "Lendo embalagem…" → prévia Antes vs. Depois →
 // aprovar a padronizada ou manter a original. Nada é gravado antes da escolha.
+// As etapas são independentes: se o fundo falhar, a leitura segue com a foto original.
 //
 // Sugestões da embalagem vão para os campos do formulário `targetFormId`:
 // campo vazio é preenchido; campo já preenchido só muda com "Usar sugestão".
@@ -11,6 +12,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { runPhotoAiSteps, stepsToRun } from "@/lib/product-ai-steps";
 import { planSuggestions } from "@/lib/product-ai-text";
 import { removeProductPhoto, saveProductPhoto } from "./actions";
 
@@ -21,6 +23,8 @@ const STEPS = [
   { key: "fundo", label: "Removendo fundo…", done: "Fundo branco 1:1 pronto" },
   { key: "embalagem", label: "Lendo embalagem…", done: "Embalagem lida" },
 ];
+
+const STEP_SUFFIX = { error: ": falhou", skipped: ": não executada" };
 
 function canvasToBlob(canvas, type, quality) {
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
@@ -76,6 +80,7 @@ async function postPhoto(url, { file, productId }) {
   if (!response.ok || !payload?.ok) {
     return {
       ok: false,
+      code: payload?.code,
       error: payload?.error || "Não foi possível processar a foto agora. Seu rascunho foi mantido.",
       retryable: payload ? Boolean(payload.retryable) : true,
     };
@@ -115,7 +120,7 @@ function StepList({ steps }) {
           <li key={step.key} className={`gf-ai-step is-${status}`}>
             <span className="gf-ai-step-dot" aria-hidden="true" />
             <span>
-              {status === "done" ? step.done : status === "error" ? `${step.label.replace("…", "")}: falhou` : step.label}
+              {status === "done" ? step.done : STEP_SUFFIX[status] ? step.label.replace("…", STEP_SUFFIX[status]) : step.label}
             </span>
           </li>
         );
@@ -141,7 +146,7 @@ export default function ProductPhotoForm({
   const [studio, setStudio] = useState(null); // { file, url } — versão padronizada
   const [plan, setPlan] = useState([]);
   const [drafts, setDrafts] = useState({});
-  const [failure, setFailure] = useState(null); // { step, error, retryable }
+  const [failures, setFailures] = useState({}); // por etapa: { error, retryable }
   const [choice, setChoice] = useState(""); // "studio" | "original" (cadastro)
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -168,7 +173,7 @@ export default function ProductPhotoForm({
     setStudio(null);
     setPlan([]);
     setDrafts({});
-    setFailure(null);
+    setFailures({});
     setChoice("");
   }
 
@@ -205,45 +210,43 @@ export default function ProductPhotoForm({
     return filled;
   }
 
-  async function runFrom(startStep) {
+  async function standardize(input) {
+    const result = await postPhoto("/api/produtos/padronizar-foto", input);
+    if (!result.ok) return result;
+    const blob = await (await fetch(result.image)).blob();
+    const file = await optimizePhoto(blob, { square: true });
+    setStudio({ file, url: URL.createObjectURL(file) });
+    return { ok: true };
+  }
+
+  // Lê a embalagem na foto original (o rótulo é mais nítido antes do recorte).
+  async function readPackage(input) {
+    const read = await postPhoto("/api/produtos/ler-embalagem", input);
+    if (!read.ok) return read;
+    const filled = applyExtraction(read.suggestions);
+    if (filled.length) setMessage(`Preenchido pela IA: ${filled.join(", ")}. Revise antes de salvar.`);
+    return { ok: true };
+  }
+
+  async function runSteps(keys) {
     setError("");
     setMessage("");
-    setFailure(null);
+    setFailures((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !keys.includes(key))));
     setRunning(true);
     const input = source ? { file: source.file } : { productId: id };
     try {
-      if (startStep === "fundo") {
-        setSteps({ fundo: "running", embalagem: "idle" });
-        const result = await postPhoto("/api/produtos/padronizar-foto", input);
-        if (!result.ok) {
-          setSteps({ fundo: "error", embalagem: "idle" });
-          setFailure({ step: "fundo", error: result.error, retryable: result.retryable });
-          return;
-        }
-        const blob = await (await fetch(result.image)).blob();
-        const file = await optimizePhoto(blob, { square: true });
-        setStudio({ file, url: URL.createObjectURL(file) });
-        setSteps({ fundo: "done", embalagem: "running" });
-      } else {
-        setSteps((current) => ({ ...current, embalagem: "running" }));
-      }
-
-      // Lê a embalagem na foto original (o rótulo é mais nítido antes do recorte).
-      const read = await postPhoto("/api/produtos/ler-embalagem", input);
-      if (!read.ok) {
-        setSteps((current) => ({ ...current, embalagem: "error" }));
-        setFailure({ step: "embalagem", error: read.error, retryable: read.retryable });
-        return;
-      }
-      setSteps((current) => ({ ...current, embalagem: "done" }));
-      const filled = applyExtraction(read.suggestions);
-      if (filled.length) setMessage(`Preenchido pela IA: ${filled.join(", ")}. Revise antes de salvar.`);
-    } catch {
-      setFailure({ step: startStep, error: "Algo deu errado ao processar a foto. Seu rascunho foi mantido.", retryable: true });
-      setSteps((current) => ({ ...current, [startStep]: "error" }));
+      await runPhotoAiSteps(keys, {
+        handlers: { fundo: () => standardize(input), embalagem: () => readPackage(input) },
+        onStatus: (key, status) => setSteps((current) => ({ ...current, [key]: status })),
+        onFailure: (key, failure) => setFailures((current) => ({ ...current, [key]: failure })),
+      });
     } finally {
       setRunning(false);
     }
+  }
+
+  function dismissFailure(key) {
+    setFailures((current) => ({ ...current, [key]: undefined }));
   }
 
   function startAi() {
@@ -254,7 +257,7 @@ export default function ProductPhotoForm({
     resetAi();
     // Cadastro: até a pessoa escolher, a foto anexada continua sendo a original.
     if (mode === "create" && source) setChoice("original");
-    runFrom("fundo");
+    runSteps(stepsToRun("fundo"));
   }
 
   function useSuggestion(item) {
@@ -364,7 +367,7 @@ export default function ProductPhotoForm({
           <button type="button" className="btn btn-sm gf-ai-btn" onClick={startAi} disabled={busy}>
             {running ? "Processando…" : "✨ Padronizar foto com IA"}
           </button>
-          {mode === "edit" && source && !steps.fundo && (
+          {mode === "edit" && source && (!steps.fundo || steps.fundo === "error") && (
             <button type="button" className="btn btn-sm btn-primary" onClick={() => saveFile(source.file, "Foto atualizada.")} disabled={busy}>
               Salvar esta foto
             </button>
@@ -382,23 +385,21 @@ export default function ProductPhotoForm({
 
       {Object.keys(steps).length > 0 && <StepList steps={steps} />}
 
-      {failure && (
-        <div className="alert small gf-ai-failure" role="alert">
-          <span>{failure.error}</span>
+      {STEPS.filter((step) => failures[step.key]).map(({ key }) => (
+        <div key={key} className="alert small gf-ai-failure" role="alert">
+          <span>{failures[key].error}</span>
           <span className="gf-ai-failure-actions">
-            {failure.retryable && (
-              <button type="button" className="btn btn-sm" onClick={() => runFrom(failure.step)} disabled={busy}>
+            {failures[key].retryable && (
+              <button type="button" className="btn btn-sm" onClick={() => runSteps(stepsToRun(key, steps))} disabled={busy}>
                 Tentar novamente
               </button>
             )}
-            {failure.step === "embalagem" && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setFailure(null)} disabled={busy}>
-                Pular leitura
-              </button>
-            )}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => dismissFailure(key)} disabled={busy}>
+              {key === "fundo" ? "Seguir com a foto original" : "Pular leitura"}
+            </button>
           </span>
         </div>
-      )}
+      ))}
 
       {showCompare && (
         <div className="gf-ai-compare" role="region" aria-label="Prévia Antes vs. Depois">
