@@ -5,8 +5,9 @@ import { requireCompany } from "@/lib/company";
 import { computeOnboardingSteps } from "@/lib/onboarding";
 import { getOnboardingCounts } from "@/lib/onboarding-data";
 import { get, getDB } from "@/lib/db";
-import { formatDate, orderNumber } from "@/lib/format";
+import { formatDate, formatRelativeTime, orderNumber } from "@/lib/format";
 import { loadOrdersPage, parseOrderListParams } from "@/lib/orders-list";
+import { quoteRadarState } from "@/lib/quote-radar";
 import { nextStatus, STATUS } from "@/lib/status";
 import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
 import { OrdersClient } from "./orders-client";
@@ -76,6 +77,11 @@ export default async function OrdersPage({ searchParams }) {
       }),
       itemsCount: Number(row.items_count || 0),
       isCatalogo: Number(row.is_catalogo) === 1,
+      radar: {
+        state: quoteRadarState(row),
+        viewCount: Number(row.view_count || 0),
+        lastViewed: formatRelativeTime(row.last_viewed_at, nowMs),
+      },
     };
   });
 

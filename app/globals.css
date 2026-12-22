@@ -2197,3 +2197,31 @@ input::placeholder {
     font-size: 1rem;
   }
 }
+
+/* Detalhe do orçamento: aceite do cliente (ADR-022) */
+.gf-approval-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--ok);
+  border-radius: 14px;
+  background: var(--ok-soft);
+  color: var(--text);
+}
+.gf-approval-card strong {
+  color: var(--ok);
+}
+.gf-approval-note {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .gf-approval-card form,
+  .gf-approval-card .btn {
+    width: 100%;
+  }
+}

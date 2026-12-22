@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { buildOrderListSearch } from "@/lib/orders-list";
+import { buildOrderListSearch, RADAR_FILTERS } from "@/lib/orders-list";
 import { changeStatus } from "./actions";
+import { RadarBadge } from "./radar-badge";
 
 const NEXT_ACTION_LABEL = {
   aprovado: "Aprovar",
@@ -254,7 +255,10 @@ export function OrdersClient({
             Todos <span className="gf-pill-count">{counts.todos ?? 0}</span>
           </button>
 
-          {statusList.map((st) => {
+          {[
+            ...statusList,
+            ...Object.entries(RADAR_FILTERS).map(([key, { label }]) => ({ key, label })),
+          ].map((st) => {
             const cnt = counts[st.key] ?? 0;
             const isActive = filter === st.key;
             const isZero = !isActive && cnt === 0;
@@ -399,6 +403,7 @@ export function OrdersClient({
                         <td>
                           <div className="gf-status-stack">
                             <span className={`badge ${st.cls}`}>{st.label}</span>
+                            <RadarBadge {...row.radar} />
                             {row.isCatalogo && (
                               <span className="badge gf-badge-catalogo" title="Pedido feito pelo catálogo online">
                                 Catálogo online
@@ -476,6 +481,7 @@ export function OrdersClient({
                     <div className="row-between">
                       <span className="mono muted">#{row.numberFormatted}</span>
                       <div className="gf-mobile-badges">
+                        <RadarBadge {...row.radar} />
                         {row.isCatalogo && (
                           <span className="badge gf-badge-catalogo">Catálogo online</span>
                         )}

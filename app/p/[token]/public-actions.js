@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useFormStatus } from "react-dom";
-import { approvePublicQuote } from "./actions";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export function CopyPixButton({ payload }) {
   const [copied, setCopied] = useState(false);
@@ -79,20 +78,93 @@ export function CopyPixButton({ payload }) {
   );
 }
 
-function ApproveSubmit() {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" className="btn btn-primary" disabled={pending}>
-      {pending ? "Aprovando…" : "Aprovar orçamento"}
-    </button>
-  );
+/**
+ * Avisa o servidor que o orçamento foi aberto num navegador de verdade. Prévias de link
+ * e robôs só baixam o HTML e não chegam aqui; página pré-renderizada espera ser exibida.
+ */
+export function QuoteViewBeacon({ token }) {
+  useEffect(() => {
+    const send = () => {
+      fetch(`/p/${token}/visita`, { method: "POST", keepalive: true }).catch(() => {});
+    };
+    if (!document.prerendering) {
+      send();
+      return undefined;
+    }
+    document.addEventListener("prerenderingchange", send, { once: true });
+    return () => document.removeEventListener("prerenderingchange", send);
+  }, [token]);
+  return null;
 }
 
-export function ApproveQuoteForm({ token }) {
+export function ApproveQuoteForm({ token, defaultName, adjustUrl }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError("");
+    try {
+      const response = await fetch(`/p/${token}/aprovar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nome: form.get("nome"), observacao: form.get("observacao") }),
+      });
+      const result = await response.json();
+      if (result.ok) {
+        // A página volta do servidor já com a confirmação no lugar deste formulário.
+        router.refresh();
+        return;
+      }
+      setError(result.error);
+    } catch {
+      setError("Não foi possível enviar. Confira a internet e tente de novo.");
+    }
+    setPending(false);
+  }
+
+  const adjustLink = adjustUrl && (
+    <a className="btn" href={adjustUrl} target="_blank" rel="noreferrer">
+      Pedir ajuste no WhatsApp
+    </a>
+  );
+
+  if (!open) {
+    return (
+      <div className="gf-pub-approve-actions">
+        <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>
+          Aprovar orçamento
+        </button>
+        {adjustLink}
+      </div>
+    );
+  }
+
   return (
-    <form action={approvePublicQuote}>
-      <input type="hidden" name="token" value={token} />
-      <ApproveSubmit />
+    <form className="gf-pub-approve-form" onSubmit={submit}>
+      <label className="field">
+        <span>Quem está aprovando</span>
+        <input name="nome" defaultValue={defaultName} maxLength={80} autoComplete="name" required autoFocus />
+      </label>
+      <label className="field">
+        <span>Observação (opcional)</span>
+        <textarea name="observacao" rows={2} maxLength={500} placeholder="Ex.: entregar pela manhã" />
+      </label>
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="gf-pub-approve-actions">
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          {pending ? "Enviando…" : "Confirmar aprovação"}
+        </button>
+        {adjustLink}
+      </div>
     </form>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 // O link é montado no navegador: o servidor pode ver um endereço interno.
-export default function CopyLink({ path }) {
+export default function CopyLink({ path, label = "Link do convite" }) {
   const [url, setUrl] = useState(path);
   const [copied, setCopied] = useState(false);
 
@@ -26,7 +26,7 @@ export default function CopyLink({ path }) {
       <input
         readOnly
         value={url}
-        aria-label="Link do convite"
+        aria-label={label}
         onFocus={(event) => event.target.select()}
       />
       <button type="button" className="btn btn-sm" onClick={copy}>

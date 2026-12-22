@@ -3,6 +3,7 @@ import { companyLabel, resolveAccountSection } from "@/lib/account-sections";
 import { requireUser } from "@/lib/auth";
 import { getActiveCompany, listArchivedCompanies, listCompanies } from "@/lib/company";
 import { get } from "@/lib/db";
+import { maskNtfyTopic } from "@/lib/ntfy";
 import { getCompanyRole } from "@/lib/roles";
 import { normalizeUserThemePref, USER_THEME_PREFS } from "@/lib/themes";
 import {
@@ -10,6 +11,7 @@ import {
   archiveCompany,
   changePassword,
   restoreCompany,
+  saveCompanyNtfy,
   saveUserTheme,
   setActiveCompany,
 } from "./actions";
@@ -29,6 +31,7 @@ const ERRORS = {
   pix_chave: "Informe uma chave Pix para habilitar a cobrança via Pix.",
   cnpj: "CNPJ inválido. Confira os 14 dígitos (00.000.000/0000-00).",
   whatsapp: "WhatsApp inválido. Use DDD + número, ex.: (65) 99999-0000.",
+  ntfy: "Tópico inválido. Use de 8 a 64 letras, números, hífen ou sublinhado, sem espaços.",
   "cnpj-em-uso": "Este CNPJ já está cadastrado em outra empresa do Gumô Flow. Fale com o suporte se a empresa for sua.",
 };
 
@@ -38,6 +41,8 @@ const OKS = {
   arquivada: "Empresa arquivada. Os dados continuam guardados.",
   restaurada: "Empresa de volta à lista.",
   pix: "Configuração de Pix salva.",
+  ntfy: "Avisos no celular ativados.",
+  "ntfy-removido": "Avisos no celular desativados.",
   tema: "Tema da empresa salvo.",
   "tema-pessoal": "Sua aparência foi salva. Vale só para o seu login.",
 };
@@ -52,10 +57,12 @@ export default async function AccountPage({ searchParams }) {
   const pixConfig =
     active && canManage
       ? await get(
-          "SELECT pix_enabled, pix_key, pix_name, pix_city, pix_on_quote FROM companies WHERE id = ?",
+          "SELECT pix_enabled, pix_key, pix_name, pix_city, pix_on_quote, ntfy_topic FROM companies WHERE id = ?",
           [active.id],
         )
       : null;
+  // O tópico é um segredo: daqui para a tela só vai a versão mascarada.
+  const ntfyMasked = maskNtfyTopic(pixConfig?.ntfy_topic);
   const recovery = await get("SELECT recovery_created_at FROM users WHERE id = ?", [user.id]);
   // CNPJ da empresa em uso (companies.cnpj, só dígitos; coluna criada na v1.9.0).
   const companyRow = active
@@ -283,6 +290,47 @@ export default async function AccountPage({ searchParams }) {
             pixCity={pixConfig?.pix_city ?? ""}
             pixOnQuote={Boolean(pixConfig?.pix_on_quote)}
           />
+        </section>
+      )}
+
+      {active && canManage && (
+        <section className="card" id="avisos">
+          <h2>Avisos no celular</h2>
+          <p className="muted small">
+            Receba um aviso quando o cliente abrir um orçamento pela primeira vez e quando ele
+            aprovar. Instale o aplicativo gratuito ntfy, assine um tópico com um nome difícil de
+            adivinhar e informe o mesmo nome aqui. Quem souber o nome do tópico consegue ler os
+            avisos; eles trazem só o número do orçamento.
+          </p>
+          <form action={saveCompanyNtfy} className="stack account-form">
+            <input type="hidden" name="id" value={active.id} />
+            <label className="field">
+              <span>Tópico do ntfy (opcional)</span>
+              <input
+                name="ntfy_topic"
+                placeholder={ntfyMasked || "Ex.: minha-loja-7k2p9x"}
+                maxLength={90}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+              {ntfyMasked && (
+                <small className="muted">
+                  Ativo: <span className="mono">{ntfyMasked}</span>. Digite outro nome para trocar.
+                </small>
+              )}
+            </label>
+            <div className="actions">
+              <button type="submit" className="btn btn-primary">
+                Salvar avisos
+              </button>
+              {ntfyMasked && (
+                <button type="submit" name="remover" value="1" className="btn btn-danger-ghost">
+                  Desativar
+                </button>
+              )}
+            </div>
+          </form>
         </section>
       )}
 

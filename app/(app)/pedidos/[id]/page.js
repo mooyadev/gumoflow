@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all, get, getDB } from "@/lib/db";
-import { brl, formatDate, formatDateTime, orderNumber } from "@/lib/format";
+import { brl, formatDate, formatDateTime, formatRelativeTime, orderNumber } from "@/lib/format";
 import { photoUrl } from "@/lib/photo";
 import { priceSourceLabel } from "@/lib/pricing";
+import { quoteRadarState } from "@/lib/quote-radar";
 import { nextStatus, STATUS } from "@/lib/status";
 import { SHARE_LINK_ACTIVE_SQL, SHARE_LINK_TTL_DAYS } from "@/lib/share-link";
 import { buildOrderWhatsAppUrl } from "@/lib/whatsapp";
@@ -19,6 +20,7 @@ import {
   isQuoteExpired,
   quoteValidUntil,
 } from "@/lib/order-commercial";
+import { RadarBadge } from "../radar-badge";
 import ShareActions from "./share-actions";
 import { commissionCents, installmentBucket, paymentTermsSummary } from "@/lib/payment-terms";
 import { loadOrderInstallments } from "@/lib/receivables";
@@ -104,6 +106,11 @@ export default async function OrderPage({ params, searchParams }) {
   const host = requestHeaders.get("host") ?? "";
   const origin = host ? `${proto}://${host}` : "";
   const isQuote = order.status === "orcamento";
+  const radar = {
+    state: quoteRadarState({ ...order, has_share: order.share_token ? 1 : 0 }),
+    viewCount: Number(order.view_count || 0),
+    lastViewed: formatRelativeTime(order.last_viewed_at),
+  };
   const isCatalogo = order.origin === "catalogo_online";
   const validUntil = quoteValidUntil(order);
   const expired = isQuoteExpired(order);
@@ -142,6 +149,7 @@ export default async function OrderPage({ params, searchParams }) {
               {isQuote ? "Orçamento" : "Pedido"} #{orderNumber(order.number)}
             </h1>
             <span className={`badge ${status.cls}`}>{status.label}</span>
+            <RadarBadge {...radar} />
             {isCatalogo && (
               <span className="badge gf-badge-catalogo" title="Originado pelo catálogo online">
                 Catálogo online
@@ -150,9 +158,6 @@ export default async function OrderPage({ params, searchParams }) {
           </div>
           <p className="muted">
             {order.client_name} · criado em {formatDateTime(order.created_at)}
-            {order.client_approved_at
-              ? ` · aprovado pelo cliente em ${formatDateTime(order.client_approved_at)}`
-              : ""}
             {isQuote && (
               <span className={`gf-validity${expired ? " is-expired" : ""}`}>
                 {expired ? `Validade vencida em ${formatIsoDateBr(validUntil)}` : `Válido até ${formatIsoDateBr(validUntil)}`}
@@ -182,7 +187,7 @@ export default async function OrderPage({ params, searchParams }) {
               </button>
             </form>
           </div>
-          {isQuote &&
+          {isQuote && !order.client_approved_at &&
             (expired ? (
               <ConfirmButton
                 action={convertToOrder}
@@ -251,6 +256,34 @@ export default async function OrderPage({ params, searchParams }) {
         <p className="ok">
           Pedido duplicado como novo orçamento. Revise os itens ou envie ao cliente.
         </p>
+      )}
+
+      {order.client_approved_at && (
+        <section className="gf-approval-card" aria-label="Aprovação do cliente">
+          <div className="stack-tight">
+            <strong>
+              Aprovado{order.client_approved_by ? ` por ${order.client_approved_by}` : " pelo cliente"} em{" "}
+              {formatDateTime(order.client_approved_at)}
+            </strong>
+            {order.client_approved_note && (
+              <span className="gf-approval-note">“{order.client_approved_note}”</span>
+            )}
+            {isQuote && (
+              <span className="small">
+                Falta só confirmar: a conversão confere o estoque e gera as parcelas. Se você editar o
+                orçamento, o cliente precisa aprovar de novo.
+              </span>
+            )}
+          </div>
+          {isQuote && (
+            <form action={convertToOrder}>
+              <input type="hidden" name="orderId" value={order.id} />
+              <button type="submit" className="btn btn-primary gf-convert-btn">
+                Converter em Pedido
+              </button>
+            </form>
+          )}
+        </section>
       )}
 
       <div className="order-grid">
@@ -448,8 +481,10 @@ export default async function OrderPage({ params, searchParams }) {
 
           {isQuote ? (
             <p className="muted small">
-              Orçamento aberto. Use <strong>Converter em Pedido</strong> no topo quando o cliente
-              aprovar.
+              {order.client_approved_at
+                ? "O cliente já aprovou. Use "
+                : "Orçamento aberto. Quando o cliente aprovar, use "}
+              <strong>Converter em Pedido</strong> no topo.
             </p>
           ) : next ? (
             <form action={changeStatus} className="stack">
@@ -479,7 +514,14 @@ export default async function OrderPage({ params, searchParams }) {
           <h2 className="mt">Enviar ao cliente</h2>
           {sharePath ? (
             <div className="stack">
-              <CopyLink path={sharePath} />
+              {isQuote && (
+                <p className="small">
+                  {radar.viewCount > 0
+                    ? `Aberto ${radar.viewCount}x pelo cliente. Primeira vez em ${formatDateTime(order.viewed_at)}, última ${radar.lastViewed}.`
+                    : "O cliente ainda não abriu este link. Você vê aqui quando ele abrir."}
+                </p>
+              )}
+              <CopyLink path={sharePath} label="Link público do pedido" />
               <a className="btn btn-block" href={whatsappUrl} target="_blank" rel="noreferrer">
                 Enviar link no WhatsApp
               </a>

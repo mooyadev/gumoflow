@@ -4,6 +4,26 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.19.0] — Radar "Quem abriu o orçamento" + Aprovação Digital via WhatsApp
+
+### Adicionado
+- **Radar de abertura:** a página pública `/p/[token]` avisa `POST /p/[token]/visita` ao abrir num navegador, e o orçamento guarda `viewed_at`, `last_viewed_at` e `view_count`. Não contam robôs e prévias de link (WhatsApp, Meta, Telegram, Slack, Discord, Googlebot, Applebot, curl), `HEAD`, prefetch, a própria equipe logada e acessos repetidos do mesmo IP em até 60 segundos.
+- **Aprovação digital:** "Aprovar orçamento" pede o nome de quem aprova (sugere o do cliente) e uma observação opcional, com confirmação na tela e "Avisar no WhatsApp". `POST /p/[token]/aprovar` tem limite de 10 tentativas por hora por IP, recusa orçamento vencido, convertido ou cancelado e é idempotente.
+- **"Pedir ajuste no WhatsApp"** na página pública, quando a empresa tem WhatsApp cadastrado.
+- **Página pública** mostra subtotal e condição de pagamento.
+- **Painel:** selos "Aprovado pelo cliente", "Visto Nx · há 5 min" e "Não aberto" em `/pedidos` e `/pedidos/[id]`; filtros **Vistos** e **Aprovados pelo cliente** (também no CSV); no detalhe, quem aprovou, quando, a observação e "Converter em Pedido" em 1 clique.
+- **Avisos no celular (ntfy, opcional, só dono)** em Configurações da empresa: 1ª abertura e aprovação. O tópico aparece mascarado e o aviso leva só o número do orçamento.
+- Testes em `tests/quote-radar.test.mjs`.
+
+### Alterado
+- **A aprovação pelo link público não converte mais o orçamento.** Antes ela mudava o status para Aprovado e gerava as parcelas; agora registra o aceite e o vendedor converte no painel, com conferência de estoque.
+- Editar um orçamento já aprovado pelo cliente apaga o aceite: o cliente precisa aprovar a nova versão.
+- `SCHEMA_VERSION = 14` (`migrateV14`, aditiva e idempotente, zero `PRAGMA`): `orders.viewed_at`, `last_viewed_at`, `view_count`, `client_approved_by`, `client_approved_note`, `client_approved_ip_hash`; `companies.ntfy_topic`; tabela `quote_view_hits`. Ver ADR-022.
+- Versão sincronizada para `1.19.0` em `gumo.manifest.json`, `package.json`, `package-lock.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Testes que fixavam a aprovação antiga (`tests/onda1-flow.test.mjs`, `tests/receivables.test.mjs`) seguem a nova regra.
+
+---
+
 ## [1.18.0] — Catálogo Online com Carrinho → Rascunho no Flow + WhatsApp
 
 ### Adicionado

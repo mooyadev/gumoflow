@@ -112,7 +112,7 @@ export default function CompanyForm({ id, name, cnpj = "", whatsapp = "", hasLog
             placeholder="(65) 99999-0000"
             maxLength={20}
           />
-          <small className="muted">Aparece na capa do catálogo em PDF.</small>
+          <small className="muted">Aparece na capa do catálogo em PDF e recebe os pedidos de ajuste do orçamento.</small>
         </label>
         <div>
           <button type="submit" className="btn btn-primary">

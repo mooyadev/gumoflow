@@ -8,6 +8,7 @@ import { extractSessionToken, hashSessionToken } from "@/lib/auth-session-core";
 import { canAccessCompany, COMPANY_COOKIE, getActiveCompany } from "@/lib/company";
 import { cleanCnpj, isValidCnpj } from "@/lib/cnpj-format";
 import { get, run } from "@/lib/db";
+import { normalizeNtfyTopic } from "@/lib/ntfy";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { normalizePixKey } from "@/lib/pix";
 import { newRecoveryCode, normalizeRecoveryCode } from "@/lib/recovery";
@@ -293,6 +294,29 @@ export async function saveCompanyPix(formData) {
   revalidatePath("/conta");
   revalidatePath("/pedidos");
   redirect("/conta?secao=empresa&ok=pix#pix");
+}
+
+// Tópico do ntfy para avisos no celular (somente dono). Campo vazio mantém o atual:
+// a tela só recebe o tópico mascarado, então não tem como reenviá-lo.
+export async function saveCompanyNtfy(formData) {
+  const user = await requireUser();
+  const id = parseId(formData.get("id"));
+
+  if (!(await ownCompany(user.id, id))) redirect("/conta?secao=empresa&erro=empresa");
+  if (!(await canManageCompany(user.id, id))) redirect("/conta?secao=empresa&erro=dono");
+
+  let topic = null;
+  if (formData.get("remover") !== "1") {
+    const raw = String(formData.get("ntfy_topic") ?? "").trim();
+    if (!raw) redirect("/conta?secao=empresa#avisos");
+    topic = normalizeNtfyTopic(raw);
+    if (!topic) redirect("/conta?secao=empresa&erro=ntfy#avisos");
+  }
+
+  await run("UPDATE companies SET ntfy_topic = ?, updated_at = datetime('now') WHERE id = ?", [topic, id]);
+
+  revalidatePath("/conta");
+  redirect(`/conta?secao=empresa&ok=${topic ? "ntfy" : "ntfy-removido"}#avisos`);
 }
 
 // Salva a aparência e o tema da empresa (somente dono).
