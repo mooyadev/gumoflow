@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { parseMarkdownBlocks } from "@/lib/markdown";
+import { CheckIcon, CloseIcon } from "@/components/icons";
 
 const QUICK_CHIPS = [
   {
@@ -430,7 +431,7 @@ export function GumoIADrawer({ companyName = "Minha empresa" }) {
                   onClick={() => setOpen(false)}
                   aria-label="Fechar Gumô IA"
                 >
-                  ✕
+                  <CloseIcon />
                 </button>
               </div>
             </div>
@@ -527,7 +528,7 @@ export function GumoIADrawer({ companyName = "Minha empresa" }) {
                               className="gf-ia-copy-btn"
                               onClick={() => copyReply(idx, msg.text)}
                             >
-                              {copiedIndex === idx ? "Copiado ✓" : "Copiar"}
+                              {copiedIndex === idx ? <><CheckIcon /> Copiado</> : "Copiar"}
                             </button>
                           </div>
                         </>

@@ -52,6 +52,7 @@ Preserve rigorosamente os tokens oficiais da paleta **v2.7** e o sistema de tema
 | `--fucsia` | `#DB2777` | Token reservado da paleta v2.7 |
 
 - **Tipografia oficial:** `Plus Jakarta Sans` (display/UI) e `JetBrains Mono` (códigos, preços, métricas tabulares e chaves Pix).
+- **Sem emojis na interface:** Proibido usar emojis Unicode na interface do produto (botões, badges, títulos, labels e estados vazios); usar sempre ícones SVG monocromáticos do design system (`components/icons.js`).
 
 ---
 

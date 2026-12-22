@@ -6,6 +6,7 @@ import { orderNumber } from "@/lib/format";
 import { cartTotalCents } from "@/lib/loja-carrinho";
 import { buildStoreWhatsAppUrl, maskBrazilPhone } from "@/lib/whatsapp";
 import { useOverlay } from "./use-overlay";
+import { CheckIcon } from "@/components/icons";
 
 function ConfirmacaoView({ orderNum, companyWhatsapp, cart, company, onClose }) {
   const resumo = [
@@ -24,7 +25,7 @@ function ConfirmacaoView({ orderNum, companyWhatsapp, cart, company, onClose }) 
 
   return (
     <div className="gf-checkout-confirmacao" role="status" aria-live="polite">
-      <div className="gf-checkout-confirmacao-icon" aria-hidden="true">✓</div>
+      <div className="gf-checkout-confirmacao-icon" aria-hidden="true"><CheckIcon size={26} /></div>
       <h2>Pedido recebido!</h2>
       <p>Seu pedido <strong>#{orderNumber(orderNum)}</strong> foi registrado.</p>
       <p className="muted small">

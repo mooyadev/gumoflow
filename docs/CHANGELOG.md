@@ -4,6 +4,13 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [Não lançado]
+
+### Alterado
+- **Interface sem emojis:** `✨`, `✓` e `✕` viram ícones SVG em traço fino (`components/icons.js`). Regra permanente no `AGENTS.md`.
+
+---
+
 ## [1.20.2] — Diagnóstico da Foto com IA
 
 ### Corrigido

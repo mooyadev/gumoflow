@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { FlowKineticStage, FlowTopBrandSvg } from "../login/flow-stage";
 import "../login/login.css";
+import { CheckIcon } from "@/components/icons";
 
 function checkStrength(value) {
   return {
@@ -184,9 +185,9 @@ export function ResetPasswordClient({ token }) {
 
                   <p className="password-rules">
                     <strong>Requisitos:</strong>{" "}
-                    {rules.length ? "✓" : "•"} 8+ caracteres ·{" "}
-                    {rules.letter ? "✓" : "•"} 1 letra ·{" "}
-                    {rules.number ? "✓" : "•"} 1 número
+                    {rules.length ? <CheckIcon size={12} /> : "•"} 8+ caracteres ·{" "}
+                    {rules.letter ? <CheckIcon size={12} /> : "•"} 1 letra ·{" "}
+                    {rules.number ? <CheckIcon size={12} /> : "•"} 1 número
                   </p>
 
                   <button

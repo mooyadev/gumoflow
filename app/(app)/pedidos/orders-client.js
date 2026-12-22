@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { buildOrderListSearch, RADAR_FILTERS } from "@/lib/orders-list";
 import { changeStatus } from "./actions";
 import { RadarBadge } from "./radar-badge";
+import { CloseIcon } from "@/components/icons";
 
 const NEXT_ACTION_LABEL = {
   aprovado: "Aprovar",
@@ -315,7 +316,7 @@ export function OrdersClient({
               aria-label="Limpar busca"
               onClick={() => setDraft("")}
             >
-              ✕
+              <CloseIcon />
             </button>
           )}
         </div>
