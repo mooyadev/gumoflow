@@ -151,8 +151,8 @@ const approve = (db, token, body = { nome: "Maria Souza" }, options = {}) =>
 // ---------------------------------------------------------------------------
 // Migração v13 → v14
 // ---------------------------------------------------------------------------
-test("SCHEMA_VERSION é 14", () => {
-  assert.equal(SCHEMA_VERSION, 14);
+test("SCHEMA_VERSION cobre a v14", () => {
+  assert.ok(SCHEMA_VERSION >= 14);
 });
 
 test("migração v13 → v14 preserva os dados, é idempotente e libera o radar", async () => {
@@ -169,7 +169,7 @@ test("migração v13 → v14 preserva os dados, é idempotente e libera o radar"
   const before = { ...orderRow(db, seed.orderId) };
 
   await ensureSchema(db, {});
-  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "14");
+  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, String(SCHEMA_VERSION));
   const after = { ...orderRow(db, seed.orderId) };
   for (const [key, value] of Object.entries(before)) assert.deepEqual(after[key], value, key);
   assert.equal(after.view_count, 0);

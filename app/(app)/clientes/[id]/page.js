@@ -3,9 +3,12 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all, get, getDB } from "@/lib/db";
-import { brl } from "@/lib/format";
+import { brl, formatDate, orderNumber } from "@/lib/format";
+import { contactedLabel, loadLastValidOrder } from "@/lib/inactive-clients";
+import { repeatErrorMessage } from "@/lib/order-repeat";
 import { listClientPriceRules, resolveUnitPrice } from "@/lib/pricing";
 import { getCompanyRole } from "@/lib/roles";
+import RepeatButton from "../../pedidos/repeat-button";
 import ConfirmButton from "../../usuarios/confirm-button";
 import ClientDocumentField from "../client-document-field";
 import { removeClientPrice, saveClientPrice, updateClient } from "../actions";
@@ -48,8 +51,9 @@ export default async function ClientPage({ params, searchParams }) {
   if (!client) notFound();
 
   const db = await getDB();
-  const [rules, products] = await Promise.all([
+  const [rules, lastOrder, products] = await Promise.all([
     listClientPriceRules(db, company.id, clientId),
+    loadLastValidOrder(db, { companyId: company.id, clientId }),
     canManage
       ? all(
           `SELECT p.id, p.name, p.code, p.sku, p.unit, p.price_cents,
@@ -65,7 +69,8 @@ export default async function ClientPage({ params, searchParams }) {
 
   const defaultPct = Number(client.default_discount_pct || 0);
   const ok = MESSAGES[query?.ok];
-  const error = ERRORS[query?.erro];
+  const error = ERRORS[query?.erro] || repeatErrorMessage(query?.erro);
+  const contacted = contactedLabel(client.last_contacted_at);
 
   return (
     <>
@@ -84,6 +89,37 @@ export default async function ClientPage({ params, searchParams }) {
 
       {ok && <p className="ok">{ok}</p>}
       {error && <p className="alert">{error}</p>}
+
+      {lastOrder && (
+        <section className="card stack" aria-labelledby="ultimo-pedido">
+          <div>
+            <h2 id="ultimo-pedido">Último pedido</h2>
+            <p>
+              <Link href={`/pedidos/${lastOrder.lastOrderId}`} className="gf-inline-link">
+                #{orderNumber(lastOrder.lastOrderNumber)}
+              </Link>{" "}
+              · {formatDate(lastOrder.lastOrderAt)} · <span className="mono">{brl(lastOrder.lastOrderCents)}</span>
+              {contacted && (
+                <>
+                  {" "}
+                  <span className="badge badge-plain">{contacted}</span>
+                </>
+              )}
+            </p>
+            <p className="muted small">
+              {lastOrder.ordersCount === 1 ? "1 pedido" : `${lastOrder.ordersCount} pedidos`} · ticket médio de{" "}
+              {brl(lastOrder.avgTicketCents)}
+            </p>
+          </div>
+          {client.active === 1 && (
+            <RepeatButton
+              fields={{ clientId: client.id }}
+              label="Repetir último pedido"
+              className="btn btn-primary btn-sm"
+            />
+          )}
+        </section>
+      )}
 
       <section className="card stack" aria-labelledby="precos-especiais">
         <div>

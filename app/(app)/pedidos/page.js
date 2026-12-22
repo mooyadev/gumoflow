@@ -6,6 +6,7 @@ import { computeOnboardingSteps } from "@/lib/onboarding";
 import { getOnboardingCounts } from "@/lib/onboarding-data";
 import { get, getDB } from "@/lib/db";
 import { formatDate, formatRelativeTime, orderNumber } from "@/lib/format";
+import { countInactiveClients } from "@/lib/inactive-clients";
 import { loadOrdersPage, parseOrderListParams } from "@/lib/orders-list";
 import { quoteRadarState } from "@/lib/quote-radar";
 import { nextStatus, STATUS } from "@/lib/status";
@@ -39,9 +40,10 @@ export default async function OrdersPage({ searchParams }) {
   const origin = host ? `${proto}://${host}` : "";
 
   const db = await getDB();
-  const [pageData, counts, feedbackRow] = await Promise.all([
+  const [pageData, counts, inactive, feedbackRow] = await Promise.all([
     loadOrdersPage(db, { companyId: company.id, ...listParams }),
     getOnboardingCounts(company.id),
+    countInactiveClients(db, { companyId: company.id }),
     Number.isInteger(feedbackOrderId) && feedbackOrderId > 0
       ? get("SELECT id, number, status FROM orders WHERE id = ? AND company_id = ?", [
           feedbackOrderId,
@@ -114,6 +116,18 @@ export default async function OrdersPage({ searchParams }) {
       </div>
 
       <FirstStepsChecklist userId={user.id} companyId={company.id} steps={onboardingSteps} />
+
+      {inactive[30] > 0 && (
+        <Link href="/clientes/inativos" className="gf-inactive-card">
+          <span>
+            <strong>
+              {inactive[30] === 1 ? "1 cliente está" : `${inactive[30]} clientes estão`} há 30 dias ou mais sem comprar
+            </strong>
+            <span className="gf-client-sub">Chame no WhatsApp ou repita o último pedido em 1 clique.</span>
+          </span>
+          <span>Ver<span className="gf-label-long"> clientes</span> →</span>
+        </Link>
+      )}
 
       {params?.erro === "estoque" && (
         <p className="alert">

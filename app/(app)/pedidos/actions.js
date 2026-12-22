@@ -6,7 +6,9 @@ import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all, get, getDB, run } from "@/lib/db";
 import { insertOrderWithNumber } from "@/lib/order-number";
+import { parseInactiveParams } from "@/lib/inactive-clients";
 import { defaultValidUntil } from "@/lib/order-commercial";
+import { repeatLastOrderCore, repeatOrderCore } from "@/lib/order-repeat";
 import {
   changeOrderStatusCore,
   convertQuoteToOrderCore,
@@ -149,6 +151,34 @@ export async function duplicateOrder(formData) {
   ]);
   revalidatePath("/pedidos");
   redirect(`/pedidos/${saved.id}?ok=duplicado`);
+}
+
+// "Repetir pedido": orçamento novo com os itens de um pedido (ou do último pedido do
+// cliente), com preços recalculados pela tabela atual. Diferente de Duplicar, que copia
+// os preços. Se não der, volta para a tela de origem com o motivo.
+export async function repeatOrder(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  const db = await getDB();
+  const scope = { companyId: company.id, userId: user.id };
+  const orderId = Number(formData.get("orderId"));
+  const clientId = Number(formData.get("clientId"));
+
+  const result = orderId
+    ? await repeatOrderCore(db, { ...scope, orderId })
+    : await repeatLastOrderCore(db, { ...scope, clientId });
+
+  if (!result.ok) {
+    if (formData.get("origem") === "radar") {
+      const { days, sort } = parseInactiveParams({ dias: formData.get("dias"), ordem: formData.get("ordem") });
+      redirect(`/clientes/inativos?dias=${days}&ordem=${sort}&erro=${result.reason}`);
+    }
+    if (result.reason === "not_found") redirect("/pedidos");
+    redirect(orderId ? `/pedidos/${orderId}?erro=${result.reason}` : `/clientes/${clientId}?erro=${result.reason}`);
+  }
+
+  revalidatePath("/pedidos");
+  redirect(`/pedidos/${result.id}`);
 }
 
 // Cria o link público do PDF para mandar ao cliente no WhatsApp.

@@ -4,6 +4,24 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.20.0] — Radar de Clientes Inativos + Repetir Pedido em 1 Clique
+
+### Adicionado
+- **Radar "Clientes sem comprar"** (`/clientes/inativos`): clientes ativos com pelo menos 1 pedido efetivado e nenhuma compra há 30, 45 ou 60 dias, ordenados por dias sem comprar ou pelo valor do último pedido. Mostra data e valor do último pedido, quantidade de pedidos e ticket médio. Orçamento aberto e pedido cancelado não contam como compra.
+- **Atalhos para o radar:** card em `/pedidos` (só quando há clientes parados há 30 dias ou mais) e pílula **Sem comprar** em `/clientes`.
+- **Reativar no WhatsApp:** `wa.me` com mensagem pronta (nome do cliente e da empresa, sem preços). O clique grava `clients.last_contacted_at` e mostra o selo "Contatado há Xd".
+- **Repetir pedido** no radar, na ficha do cliente e em `/pedidos/[id]`: cria um orçamento com os preços recalculados no servidor pela tabela atual (cliente, volume e catálogo), sem mexer em estoque nem gerar parcelas. Item inativo ou excluído é pulado; se nenhum estiver disponível, nada é criado.
+- **Aviso no orçamento repetido:** itens que mudaram de preço (de/para), itens que ficaram de fora e frete/serviços mantidos do original.
+- `POST /api/clientes/[id]/contato` (runtime `nodejs`, sessão e `company_id`).
+- Testes em `tests/inactive-repeat.test.mjs`.
+
+### Alterado
+- `SCHEMA_VERSION = 15` (`migrateV15`, aditiva e idempotente, zero `PRAGMA`): `clients.last_contacted_at`, `orders.repeated_from_order_id`, `orders.repeat_notice` e índice `idx_orders_company_client`. Ver ADR-023.
+- Versão sincronizada para `1.20.0` em `gumo.manifest.json`, `package.json`, `package-lock.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Os testes da migração v14 exigem a versão mínima que cobrem, em vez do `SCHEMA_VERSION` atual.
+
+---
+
 ## [1.19.0] — Radar "Quem abriu o orçamento" + Aprovação Digital via WhatsApp
 
 ### Adicionado
