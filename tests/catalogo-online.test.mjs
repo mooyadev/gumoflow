@@ -2,6 +2,7 @@
 // Cobre isolamento multi-tenant, recálculo server-side de preço, faixas de volume,
 // MOQ, criação do rascunho com origin = 'catalogo_online', produto inativo/estranho
 // e rate limit. SQLite real (node:sqlite).
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -453,4 +454,13 @@ test("ocultar_sem_estoque=false: produto com stock=0 aparece", async () => {
 
   const products = await loadPublicProducts(db, companyId, { ocultarSemEstoque: false });
   assert.equal(products.length, 2);
+});
+
+// ---------------------------------------------------------------------------
+// Runtime da rota pública
+// ---------------------------------------------------------------------------
+
+test("POST /api/loja/[slug]/pedido usa o runtime nodejs (edge responde 500 no worker do OpenNext)", () => {
+  const src = readFileSync(new URL("../app/api/loja/[slug]/pedido/route.js", import.meta.url), "utf8");
+  assert.match(src, /export const runtime = "nodejs";/);
 });

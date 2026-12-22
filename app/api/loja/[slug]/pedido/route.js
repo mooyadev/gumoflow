@@ -10,7 +10,7 @@ import { getDB } from "@/lib/db";
 import { loadCompanyBySlug, createCatalogoDraft } from "@/lib/catalogo-online";
 import { checkCatalogRateLimit, incrementCatalogRateLimit } from "@/lib/catalog-rate-limit";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 
 function getClientIp(request) {
   return (

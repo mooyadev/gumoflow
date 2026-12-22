@@ -22,6 +22,10 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 - `next.config.js`: headers `noindex/nofollow` e `no-referrer` adicionados para `/loja/:slug*`.
 - Versão sincronizada para `1.18.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
 - Testes em `tests/catalogo-online.test.mjs` (migração v13, slug inativo/inexistente, isolamento entre empresas, recálculo server-side, faixas de volume, MOQ, criação de rascunho, produto de outra empresa, produto inativo, rate limit, helpers de slug/whatsapp, ocultar sem estoque).
+- Testes das migrações v4 a v10 exigem a versão mínima que cobrem, em vez do `SCHEMA_VERSION` atual (o valor exato fica só em `tests/catalogo-online.test.mjs`).
+
+### Corrigido
+- `POST /api/loja/[slug]/pedido` passa a usar o runtime `nodejs`, como as demais rotas: com `edge`, o worker do OpenNext respondia 500 em todo pedido do catálogo.
 
 ---
 
