@@ -3,7 +3,8 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { getCompanyRole } from "@/lib/roles";
-import { all } from "@/lib/db";
+import { all, getDB } from "@/lib/db";
+import { countInactiveClients } from "@/lib/inactive-clients";
 import { createClient, setClientActive, updateClient } from "./actions";
 import ConfirmButton from "../usuarios/confirm-button";
 
@@ -52,8 +53,9 @@ export default async function ClientsPage({ searchParams }) {
   const ok = MESSAGES[params?.ok];
   const error = ERRORS[params?.erro];
 
-  const [role, allClients] = await Promise.all([
+  const [role, stalled, allClients] = await Promise.all([
     getCompanyRole(user, company.id),
+    countInactiveClients(await getDB(), { companyId: company.id }),
     all(
       `SELECT c.*, COUNT(o.id) AS orders,
               (SELECT COUNT(*) FROM cliente_produto_precos r
@@ -200,6 +202,13 @@ export default async function ClientsPage({ searchParams }) {
             }`}
           >
             Inativos <span className="gf-pill-count">{inactiveCount}</span>
+          </Link>
+          <Link
+            href="/clientes/inativos"
+            className={`gf-pill${stalled[30] === 0 ? " is-zero" : ""}`}
+            title="Clientes ativos há 30 dias ou mais sem comprar"
+          >
+            Sem comprar <span className="gf-pill-count">{stalled[30]}</span>
           </Link>
         </div>
 

@@ -176,3 +176,15 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
   - (6) **ntfy é best-effort:** roda depois da resposta (`after`), com timeout de 2,5s e sem lançar erro. O tópico funciona como senha: mínimo de 8 caracteres, mascarado na tela e fora das rotas públicas. O aviso leva só o número do orçamento e o link do painel, porque o ntfy.sh é um serviço externo.
   - (7) **Abrir o link não altera `orders.updated_at`**, para não contar como atividade da empresa no Health Score (ADR-016).
 - **Consequências:** Cliente com JavaScript desligado não é contado e não aprova pelo link. Links criados antes da v1.19.0 aparecem como "Não aberto" até a próxima abertura, porque não havia registro. Pessoas diferentes atrás do mesmo IP contam uma vez por minuto. A equipe só é reconhecida quando está logada no mesmo navegador. Pedidos aprovados pelo link antes desta versão seguem com status `aprovado`, sem nome de quem aprovou.
+
+## ADR-023 — Radar de clientes sem comprar calculado na leitura e repetição de pedido pelo motor de preços
+
+- **Contexto:** A equipe não via quais clientes pararam de comprar, e "Duplicar" copia os preços antigos, o que é arriscado meses depois. "Inativo" já significava cliente desativado em `/clientes`.
+- **Decisão:**
+  - (1) **Radar calculado na consulta**, sem tabela nem rotina agendada: último pedido efetivado (`SOLD_STATUSES`) por cliente ativo, sempre com `company_id`. Na tela o nome é "Clientes sem comprar", para não confundir com cliente desativado.
+  - (2) **Data da compra** = criação do pedido ou, se mais recente, a criação das parcelas (confirmação). Um orçamento antigo convertido ontem não aparece como cliente parado.
+  - (3) **Contato registrado por rota com `keepalive`**, não por Server Action: no celular, o navegador vai para segundo plano ao abrir o WhatsApp. O registro marca o clique, não a mensagem enviada.
+  - (4) **Repetir usa `createOrderCore`**: só produto e quantidade saem do original; o preço vem da tabela atual. Preço editado à mão no original também é recalculado. Condição de pagamento, vendedor, comissão, frete e serviços são mantidos; frete e serviços não têm tabela para recalcular, então o aviso pede conferência. Observações não são copiadas, porque aparecem no PDF e costumam valer só para aquela entrega.
+  - (5) **Aviso gravado com o orçamento** (`repeat_notice`), na mesma transação e com os preços que foram gravados. Recalcular na leitura mudaria o aviso quando o catálogo mudasse.
+  - (6) **"Duplicar" continua igual**, para refazer um documento com os mesmos preços.
+- **Consequências:** Pedidos sem parcelas (confirmados antes da v1.15.0 ou com total zero) usam a data de criação. O aviso descreve o momento da repetição: não muda se o vendedor editar o orçamento e some quando ele vira pedido. A lista mostra até 200 clientes por vez; as contagens são completas. Cliente desativado não pode ter pedido repetido.

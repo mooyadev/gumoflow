@@ -20,7 +20,10 @@ import {
   isQuoteExpired,
   quoteValidUntil,
 } from "@/lib/order-commercial";
+import { parseRepeatNotice, repeatErrorMessage } from "@/lib/order-repeat";
 import { RadarBadge } from "../radar-badge";
+import RepeatButton from "../repeat-button";
+import RepeatNotice from "../repeat-notice";
 import ShareActions from "./share-actions";
 import { commissionCents, installmentBucket, paymentTermsSummary } from "@/lib/payment-terms";
 import { loadOrderInstallments } from "@/lib/receivables";
@@ -50,10 +53,12 @@ export default async function OrderPage({ params, searchParams }) {
     `SELECT o.*, c.name AS client_name, c.phone AS client_phone,
             c.document AS client_document, c.address AS client_address,
             (o.share_token IS NOT NULL AND ${SHARE_LINK_ACTIVE_SQL}) AS share_active,
-            cp.nome AS catalogo_nome, cp.whatsapp AS catalogo_whatsapp
+            cp.nome AS catalogo_nome, cp.whatsapp AS catalogo_whatsapp,
+            src.number AS repeated_from_number
        FROM orders o
        JOIN clients c ON c.id = o.client_id
        LEFT JOIN catalogo_pedidos cp ON cp.order_id = o.id
+       LEFT JOIN orders src ON src.id = o.repeated_from_order_id AND src.company_id = o.company_id
       WHERE o.id = ? AND o.company_id = ?`,
     [orderId, company.id],
   );
@@ -111,6 +116,9 @@ export default async function OrderPage({ params, searchParams }) {
     viewCount: Number(order.view_count || 0),
     lastViewed: formatRelativeTime(order.last_viewed_at),
   };
+  // O aviso de "Repetir pedido" acompanha o orçamento até ele virar pedido.
+  const repeatNotice = isQuote && order.repeated_from_number ? parseRepeatNotice(order.repeat_notice) : null;
+  const repeatError = repeatErrorMessage(erro);
   const isCatalogo = order.origin === "catalogo_online";
   const validUntil = quoteValidUntil(order);
   const expired = isQuoteExpired(order);
@@ -182,10 +190,11 @@ export default async function OrderPage({ params, searchParams }) {
             )}
             <form action={duplicateOrder}>
               <input type="hidden" name="id" value={order.id} />
-              <button type="submit" className="btn">
+              <button type="submit" className="btn" title="Copia os itens com os mesmos preços deste documento">
                 Duplicar
               </button>
             </form>
+            <RepeatButton fields={{ orderId: order.id }} />
           </div>
           {isQuote && !order.client_approved_at &&
             (expired ? (
@@ -209,6 +218,16 @@ export default async function OrderPage({ params, searchParams }) {
             ))}
         </div>
       </div>
+
+      {repeatError && <p className="alert">{repeatError}</p>}
+
+      {repeatNotice && (
+        <RepeatNotice
+          sourceId={order.repeated_from_order_id}
+          sourceNumber={order.repeated_from_number}
+          notice={repeatNotice}
+        />
+      )}
 
       {erro === "estoque" && (
         <p className="alert">
