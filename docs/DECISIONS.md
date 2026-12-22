@@ -188,3 +188,14 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
   - (5) **Aviso gravado com o orçamento** (`repeat_notice`), na mesma transação e com os preços que foram gravados. Recalcular na leitura mudaria o aviso quando o catálogo mudasse.
   - (6) **"Duplicar" continua igual**, para refazer um documento com os mesmos preços.
 - **Consequências:** Pedidos sem parcelas (confirmados antes da v1.15.0 ou com total zero) usam a data de criação. O aviso descreve o momento da repetição: não muda se o vendedor editar o orçamento e some quando ele vira pedido. A lista mostra até 200 clientes por vez; as contagens são completas. Cliente desativado não pode ter pedido repetido.
+
+## ADR-024 — Vitrine pública: nada sensível no HTML, limite atômico e cliente único por telefone
+
+- **Contexto:** A auditoria pós-sprint mostrou preço no HTML de lojas "Sob consulta", imagens atrás do login, hash de IP reversível (ADR-021, item 4), um cliente novo a cada pedido e pedidos anônimos contando como uso no Health Score.
+- **Decisão:**
+  - (1) **O padrão de `loadPublicProducts` é não expor preço.** Quem quer mostrar passa `exibirPreco: true`.
+  - (2) **Imagens públicas por slug**, conferindo loja ativa e produto à mostra. As rotas da área logada continuam exigindo sessão.
+  - (3) **Substitui o item 4 do ADR-021:** o IP usa `hashVisitorIp` (SHA-256 com `SESSION_SECRET`). Contar e decidir ficam no mesmo `INSERT ... ON CONFLICT ... RETURNING`. O teto por loja só conta quem passou pelo limite do próprio IP.
+  - (4) **Cliente reaproveitado por empresa + telefone**, comparando só dígitos, com ou sem 55. O cadastro não é alterado, porque o comprador não é autenticado; o nome digitado fica em `catalogo_pedidos`.
+  - (5) **Pedido da vitrine conta como atividade só depois de tratado** (`updated_at > created_at`).
+- **Consequências:** Um ataque com muitos IPs pode esgotar o teto e pausar os pedidos da loja por até uma hora, o que é melhor que encher o painel. Quem digitar o telefone de um cliente tem o pedido ligado a ele, então a equipe confere antes de converter. Imagens com `?v=` podem ficar no cache do navegador depois que a loja é desligada.

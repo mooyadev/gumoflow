@@ -1,36 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { formatMoney } from "@/lib/format-money";
-import { tierForQuantity, nextTierHint, suggestedQuantity } from "@/lib/pricing";
-import { CheckoutModal } from "./checkout-modal";
+import { cartTotalCents, setCartQuantity, stepQuantity, storeUnitPrice } from "@/lib/loja-carrinho";
+import { nextTierHint } from "@/lib/pricing";
+import { useOverlay } from "./use-overlay";
 
-function resolvedPrice(product, quantity) {
-  const tier = tierForQuantity(product.tiers, quantity);
-  if (tier && tier.unit_price_cents < product.price_cents) {
-    return tier.unit_price_cents;
-  }
-  return product.price_cents;
-}
-
-function LineItem({ item, exibirPreco, onChange, onRemove }) {
-  const { product, quantity } = item;
-  const unitPrice = resolvedPrice(product, quantity);
-  const nextTier = nextTierHint(product.tiers, quantity, unitPrice);
-
-  function changeQty(delta) {
-    const pack = product.pack_multiple || 1;
-    const min = product.min_qty || 1;
-    if (delta > 0) {
-      const next = quantity % pack === 0 ? quantity + pack : Math.ceil(quantity / pack) * pack;
-      onChange({ ...item, quantity: next, unitPrice: resolvedPrice(product, next) });
-    } else {
-      const floor = suggestedQuantity(1, { minQty: min, packMultiple: pack });
-      const down = quantity % pack === 0 ? quantity - pack : Math.floor(quantity / pack) * pack;
-      const newQty = Math.max(floor, down);
-      onChange({ ...item, quantity: newQty, unitPrice: resolvedPrice(product, newQty) });
-    }
-  }
+function LineItem({ item: { product, quantity }, exibirPreco, onQuantity, onRemove }) {
+  const unitPrice = storeUnitPrice(product, quantity);
+  const nextTier = exibirPreco ? nextTierHint(product.tiers, quantity, unitPrice) : null;
 
   return (
     <div className="gf-carrinho-item">
@@ -51,7 +28,7 @@ function LineItem({ item, exibirPreco, onChange, onRemove }) {
         <button
           type="button"
           className="btn btn-sm gf-qty-btn"
-          onClick={() => changeQty(-1)}
+          onClick={() => onQuantity(stepQuantity(product, quantity, -1))}
           aria-label={`Diminuir quantidade de ${product.name}`}
         >
           −
@@ -60,20 +37,16 @@ function LineItem({ item, exibirPreco, onChange, onRemove }) {
         <button
           type="button"
           className="btn btn-sm gf-qty-btn"
-          onClick={() => changeQty(1)}
+          onClick={() => onQuantity(stepQuantity(product, quantity, 1))}
           aria-label={`Aumentar quantidade de ${product.name}`}
         >
           +
         </button>
-        {exibirPreco && (
-          <span className="gf-carrinho-item-subtotal">
-            {formatMoney(unitPrice * quantity)}
-          </span>
-        )}
+        {exibirPreco && <span className="gf-carrinho-item-subtotal">{formatMoney(unitPrice * quantity)}</span>}
         <button
           type="button"
-          className="btn btn-sm btn-ghost"
-          onClick={() => onRemove(product.id)}
+          className="btn btn-sm btn-ghost gf-carrinho-remove"
+          onClick={onRemove}
           aria-label={`Remover ${product.name}`}
         >
           ×
@@ -83,40 +56,22 @@ function LineItem({ item, exibirPreco, onChange, onRemove }) {
   );
 }
 
-export function CarrinhoDrawer({ cart, setCart, company, slug, onClose }) {
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-
-  const totalCents = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-
-  function handleChange(updated) {
-    setCart((prev) =>
-      prev.map((item) => (item.product.id === updated.product.id ? updated : item)),
-    );
-  }
+export function CarrinhoDrawer({ cart, setCart, exibirPreco, onClose, onCheckout }) {
+  useOverlay(onClose);
 
   function handleRemove(productId) {
     setCart((prev) => prev.filter((item) => item.product.id !== productId));
-  }
-
-  if (cart.length === 0) {
-    onClose();
-    return null;
+    if (cart.length === 1) onClose();
   }
 
   return (
     <>
-      {/* Overlay */}
-      <div
-        className="gf-drawer-overlay"
-        onClick={onClose}
-        role="presentation"
-        aria-hidden="true"
-      />
+      <div className="gf-drawer-overlay" onClick={onClose} role="presentation" aria-hidden="true" />
 
-      <aside className="gf-carrinho-drawer" role="complementary" aria-label="Carrinho">
+      <aside className="gf-carrinho-drawer" role="dialog" aria-modal="true" aria-label="Carrinho">
         <div className="gf-carrinho-drawer-header">
           <h2>Carrinho</h2>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={onClose} aria-label="Fechar carrinho">
+          <button type="button" className="btn btn-sm btn-ghost gf-close-btn" onClick={onClose} aria-label="Fechar carrinho">
             ×
           </button>
         </div>
@@ -126,43 +81,25 @@ export function CarrinhoDrawer({ cart, setCart, company, slug, onClose }) {
             <LineItem
               key={item.product.id}
               item={item}
-              exibirPreco={company.catalogoExibirPreco}
-              onChange={handleChange}
-              onRemove={handleRemove}
+              exibirPreco={exibirPreco}
+              onQuantity={(quantity) => setCart((prev) => setCartQuantity(prev, item.product.id, quantity))}
+              onRemove={() => handleRemove(item.product.id)}
             />
           ))}
         </div>
 
-        {company.catalogoExibirPreco && (
-          <div className="gf-carrinho-total">
-            <span>Total</span>
-            <strong>{formatMoney(totalCents)}</strong>
-          </div>
-        )}
-
-        <div className="gf-carrinho-actions">
-          <button
-            type="button"
-            className="btn btn-primary btn-block"
-            onClick={() => setCheckoutOpen(true)}
-          >
+        <div className="gf-carrinho-footer">
+          {exibirPreco && (
+            <div className="gf-carrinho-total">
+              <span>Total</span>
+              <strong>{formatMoney(cartTotalCents(cart))}</strong>
+            </div>
+          )}
+          <button type="button" className="btn btn-primary btn-block" onClick={onCheckout}>
             Finalizar pedido
           </button>
         </div>
       </aside>
-
-      {checkoutOpen && (
-        <CheckoutModal
-          cart={cart}
-          company={company}
-          slug={slug}
-          onClose={() => setCheckoutOpen(false)}
-          onSuccess={() => {
-            setCart([]);
-            onClose();
-          }}
-        />
-      )}
     </>
   );
 }

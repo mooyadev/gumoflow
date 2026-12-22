@@ -2,20 +2,11 @@
 
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { formatMoney } from "@/lib/format-money";
-import { tierForQuantity, nextTierHint, suggestedQuantity } from "@/lib/pricing";
+import { addToCart, cartTotalCents, stepQuantity, storeUnitPrice } from "@/lib/loja-carrinho";
+import { nextTierHint, suggestedQuantity } from "@/lib/pricing";
+import { buildStoreWhatsAppUrl } from "@/lib/whatsapp";
 import { CarrinhoDrawer } from "./carrinho-drawer";
-
-// ---------------------------------------------------------------------------
-// Helpers de preço
-// ---------------------------------------------------------------------------
-
-function resolvedPrice(product, quantity) {
-  const tier = tierForQuantity(product.tiers, quantity);
-  if (tier && tier.unit_price_cents < product.price_cents) {
-    return tier.unit_price_cents;
-  }
-  return product.price_cents;
-}
+import { CheckoutModal } from "./checkout-modal";
 
 // ---------------------------------------------------------------------------
 // Card de produto
@@ -26,42 +17,26 @@ function ProdutoCard({ product, exibirPreco, onAdd }) {
     suggestedQuantity(1, { minQty: product.min_qty, packMultiple: product.pack_multiple }),
   );
   const [adding, setAdding] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
 
-  const unitPrice = resolvedPrice(product, qty);
-  const nextTier = nextTierHint(product.tiers, qty, unitPrice);
+  const unitPrice = storeUnitPrice(product, qty);
+  const nextTier = exibirPreco ? nextTierHint(product.tiers, qty, unitPrice) : null;
   const lowStock = product.stock > 0 && product.stock <= product.min_stock;
-  const photoSrc = `/produtos/${product.id}/foto`;
-
-  function changeQty(delta) {
-    setQty((prev) => {
-      const pack = product.pack_multiple || 1;
-      const min = product.min_qty || 1;
-      if (delta > 0) {
-        const next = prev % pack === 0 ? prev + pack : Math.ceil(prev / pack) * pack;
-        return next;
-      } else {
-        const floor = suggestedQuantity(1, { minQty: min, packMultiple: pack });
-        const down = prev % pack === 0 ? prev - pack : Math.floor(prev / pack) * pack;
-        return Math.max(floor, down);
-      }
-    });
-  }
 
   function handleAdd() {
     setAdding(true);
-    onAdd({ product, quantity: qty, unitPrice });
+    onAdd(product, qty);
     setTimeout(() => setAdding(false), 600);
   }
 
   return (
     <div className="gf-vitrine-card">
       <div className="gf-vitrine-card-photo">
-        <img
-          src={photoSrc}
-          alt={product.name}
-          loading="lazy"
-          onError={(e) => { e.currentTarget.style.display = "none"; }}
-        />
+        {product.photo_url && !photoFailed ? (
+          <img src={product.photo_url} alt={product.name} loading="lazy" onError={() => setPhotoFailed(true)} />
+        ) : (
+          <span aria-hidden="true">{product.name.trim().charAt(0).toUpperCase() || "?"}</span>
+        )}
       </div>
       <div className="gf-vitrine-card-body">
         <p className="gf-vitrine-card-name">{product.name}</p>
@@ -97,7 +72,7 @@ function ProdutoCard({ product, exibirPreco, onAdd }) {
           <button
             type="button"
             className="btn btn-sm gf-qty-btn"
-            onClick={() => changeQty(-1)}
+            onClick={() => setQty((prev) => stepQuantity(product, prev, -1))}
             aria-label={`Diminuir quantidade de ${product.name}`}
           >
             −
@@ -106,7 +81,7 @@ function ProdutoCard({ product, exibirPreco, onAdd }) {
           <button
             type="button"
             className="btn btn-sm gf-qty-btn"
-            onClick={() => changeQty(1)}
+            onClick={() => setQty((prev) => stepQuantity(product, prev, 1))}
             aria-label={`Aumentar quantidade de ${product.name}`}
           >
             +
@@ -135,6 +110,7 @@ export function VitrinePage({ company, products, slug }) {
   const [categoryFilter, setCategoryFilter] = useState("Todos");
   const [cart, setCart] = useState([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const debounceRef = useRef(null);
 
   // Debounce da busca: 300ms.
@@ -161,34 +137,26 @@ export function VitrinePage({ company, products, slug }) {
     });
   }, [products, categoryFilter, debouncedQuery]);
 
-  const handleAdd = useCallback(({ product, quantity, unitPrice }) => {
-    setCart((prev) => {
-      const idx = prev.findIndex((item) => item.product.id === product.id);
-      if (idx >= 0) {
-        const updated = [...prev];
-        updated[idx] = { ...updated[idx], quantity: updated[idx].quantity + quantity, unitPrice };
-        return updated;
-      }
-      return [...prev, { product, quantity, unitPrice }];
-    });
+  const handleAdd = useCallback((product, quantity) => {
+    setCart((prev) => addToCart(prev, product, quantity));
   }, []);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const closeCheckout = useCallback(() => setCheckoutOpen(false), []);
 
-  const totalCents = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+  const totalCents = cartTotalCents(cart);
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  const waUrl = company.whatsapp
-    ? `https://wa.me/55${company.whatsapp}`
-    : null;
+  const waUrl = buildStoreWhatsAppUrl(company.whatsapp);
 
   return (
     <div className="gf-vitrine-root">
       {/* Cabeçalho */}
       <header className="gf-vitrine-header">
         <div className="gf-vitrine-header-inner">
-          {company.hasLogo && (
+          {company.logoUrl && (
             <img
               className="gf-vitrine-logo"
-              src={`/empresa/logo?id=${company.id}`}
+              src={company.logoUrl}
               alt={`Logo de ${company.name}`}
             />
           )}
@@ -273,14 +241,27 @@ export function VitrinePage({ company, products, slug }) {
         </div>
       )}
 
-      {/* Drawer do carrinho */}
       {drawerOpen && (
         <CarrinhoDrawer
           cart={cart}
           setCart={setCart}
+          exibirPreco={company.catalogoExibirPreco}
+          onClose={closeDrawer}
+          onCheckout={() => {
+            setDrawerOpen(false);
+            setCheckoutOpen(true);
+          }}
+        />
+      )}
+
+      {/* Fora da gaveta: esvaziar o carrinho ao enviar não pode fechar a confirmação. */}
+      {checkoutOpen && (
+        <CheckoutModal
+          cart={cart}
           company={company}
           slug={slug}
-          onClose={() => setDrawerOpen(false)}
+          onClose={closeCheckout}
+          onSuccess={() => setCart([])}
         />
       )}
     </div>

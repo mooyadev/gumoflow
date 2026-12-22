@@ -117,8 +117,9 @@ test("atividade: última ação, tipo e ações em 7 dias por empresa (inclui qu
 
 test("atividade: consultas usam os índices (company_id, updated_at), sem varrer orders/products", async () => {
   const { db } = await seeded();
-  const src = fs.readFileSync(new URL("../lib/internal-ai-usage.js", import.meta.url), "utf8");
-  const sql = src.slice(src.indexOf("SELECT c.id AS company_id"), src.indexOf("LIMIT ${ACTIVITY_MAX_COMPANIES}"));
+  // O SQL que a função executa de fato, não o texto do arquivo.
+  let sql = "";
+  await aggregateCompanyActivity({ prepare: (text) => ((sql = text), db.prepare(text)) }, { now: NOW });
   const plan = db.sqlite
     .prepare(`EXPLAIN QUERY PLAN ${sql}`)
     .all("2026-12-14 15:00:00", "2026-12-14 15:00:00")

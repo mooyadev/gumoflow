@@ -3,25 +3,24 @@
 import { useState, useTransition, useId } from "react";
 import { formatMoney } from "@/lib/format-money";
 import { orderNumber } from "@/lib/format";
+import { cartTotalCents } from "@/lib/loja-carrinho";
+import { buildStoreWhatsAppUrl, maskBrazilPhone } from "@/lib/whatsapp";
+import { useOverlay } from "./use-overlay";
 
 function ConfirmacaoView({ orderNum, companyWhatsapp, cart, company, onClose }) {
-  const totalCents = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
-
   const resumo = [
     `Olá! Acabei de fazer um pedido pela loja online: *Pedido #${orderNumber(orderNum)}*`,
-    company.catalogoExibirPreco ? `Total: *${formatMoney(totalCents)}*` : "",
+    company.catalogoExibirPreco ? `Total: *${formatMoney(cartTotalCents(cart))}*` : null,
     "",
     cart
       .map((item) => `• ${item.quantity}× ${item.product.name}`)
       .join("\n"),
   ]
-    .filter((l) => l !== undefined)
+    .filter((l) => l !== null)
     .join("\n")
     .trim();
 
-  const waUrl = companyWhatsapp
-    ? `https://wa.me/55${companyWhatsapp}?text=${encodeURIComponent(resumo)}`
-    : null;
+  const waUrl = buildStoreWhatsAppUrl(companyWhatsapp, resumo);
 
   return (
     <div className="gf-checkout-confirmacao" role="status" aria-live="polite">
@@ -37,7 +36,6 @@ function ConfirmacaoView({ orderNum, companyWhatsapp, cart, company, onClose }) 
           target="_blank"
           rel="noreferrer"
           className="btn btn-primary btn-block"
-          style={{ marginTop: "1rem" }}
         >
           Enviar no WhatsApp
         </a>
@@ -45,22 +43,12 @@ function ConfirmacaoView({ orderNum, companyWhatsapp, cart, company, onClose }) 
       <button
         type="button"
         className="btn btn-block"
-        style={{ marginTop: "0.5rem" }}
         onClick={onClose}
       >
         Fechar
       </button>
     </div>
   );
-}
-
-function maskWhatsapp(value) {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  if (digits.length <= 11)
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-  return value;
 }
 
 export function CheckoutModal({ cart, company, slug, onClose, onSuccess }) {
@@ -73,8 +61,10 @@ export function CheckoutModal({ cart, company, slug, onClose, onSuccess }) {
   const [result, setResult] = useState(null);
   const [isPending, startTransition] = useTransition();
 
+  useOverlay(onClose);
+
   function handleWhatsappChange(e) {
-    setWhatsapp(maskWhatsapp(e.target.value));
+    setWhatsapp(maskBrazilPhone(e.target.value));
   }
 
   function handleSubmit(e) {
@@ -101,7 +91,8 @@ export function CheckoutModal({ cart, company, slug, onClose, onSuccess }) {
         });
         const data = await res.json();
         if (data.ok) {
-          setResult(data);
+          // Guarda os itens enviados: o carrinho da página é esvaziado em seguida.
+          setResult({ ...data, cart });
           onSuccess?.();
         } else {
           setError(data.error || "Não foi possível enviar o pedido. Tente novamente.");
@@ -125,7 +116,7 @@ export function CheckoutModal({ cart, company, slug, onClose, onSuccess }) {
           <ConfirmacaoView
             orderNum={result.orderNumber}
             companyWhatsapp={result.companyWhatsapp}
-            cart={cart}
+            cart={result.cart}
             company={company}
             onClose={onClose}
           />
@@ -147,7 +138,7 @@ export function CheckoutModal({ cart, company, slug, onClose, onSuccess }) {
           <h2>Finalizar pedido</h2>
           <button
             type="button"
-            className="btn btn-sm btn-ghost"
+            className="btn btn-sm btn-ghost gf-close-btn"
             onClick={onClose}
             aria-label="Fechar"
           >
