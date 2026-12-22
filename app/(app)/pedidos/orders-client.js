@@ -399,6 +399,11 @@ export function OrdersClient({
                         <td>
                           <div className="gf-status-stack">
                             <span className={`badge ${st.cls}`}>{st.label}</span>
+                            {row.isCatalogo && (
+                              <span className="badge gf-badge-catalogo" title="Pedido feito pelo catálogo online">
+                                Catálogo online
+                              </span>
+                            )}
                             {row.staleDays >= 3 && (
                               <span
                                 className="gf-stale-badge"
@@ -471,6 +476,9 @@ export function OrdersClient({
                     <div className="row-between">
                       <span className="mono muted">#{row.numberFormatted}</span>
                       <div className="gf-mobile-badges">
+                        {row.isCatalogo && (
+                          <span className="badge gf-badge-catalogo">Catálogo online</span>
+                        )}
                         {row.staleDays >= 3 && (
                           <span className="gf-stale-badge">Parado há {row.staleDays} dias</span>
                         )}

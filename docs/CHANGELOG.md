@@ -4,6 +4,27 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.18.0] — Catálogo Online com Carrinho → Rascunho no Flow + WhatsApp
+
+### Adicionado
+- **Vitrine pública (`/loja/[slug]`):** página instalável sem login, com busca por nome/SKU (debounce 300ms), filtro por categoria em chips, grid responsivo (1 coluna < 640px, 2 ≥ 640px, 3 ≥ 1024px), foto do produto, badge "Estoque baixo" (`stock ≤ min_stock`), badge "Atacado a partir de N" e controle de quantidade com MOQ/múltiplo. Fora de indexação (`noindex`, `no-referrer`).
+- **Carrinho flutuante:** barra bottom no mobile, drawer no desktop. Lista de itens com quantidade editável (MOQ/múltiplo), subtotal calculado em centavos (exibido em R$), dica de próxima faixa de atacado e total geral.
+- **Checkout modal:** campos Nome*, WhatsApp* (máscara 11 dígitos), Empresa/CNPJ (opcional) e Observações (opcional). Validação client-side + server-side. Em sucesso exibe número do orçamento e botão "Enviar no WhatsApp" (`wa.me/55{whatsapp}`).
+- **`POST /api/loja/[slug]/pedido`:** endpoint público com rate limit (5 tentativas/60min por slug+IP usando `auth_rate_limits`), recálculo 100% server-side dos preços via `lib/pricing.js` (nunca confia em preços do browser), `origin = 'catalogo_online'` nos metadados do pedido e inserção em `catalogo_pedidos`. Retorna `{ ok, orderNumber, companyWhatsapp }`.
+- **`lib/catalogo-online.js`:** `loadCompanyBySlug` (slug → empresa ativa), `loadPublicProducts` (ativos, sem `cost_cents`, respeitando `ocultar_sem_estoque`), `generateUniqueSlug` (sufixo numérico em conflito), `createCatalogoDraft` (cliente anônimo + pedido + `catalogo_pedidos`).
+- **`lib/catalog-rate-limit.js`:** `checkCatalogRateLimit` / `incrementCatalogRateLimit` usando `auth_rate_limits` com chave prefixada `cat:`.
+- **`lib/format-money.js`:** `formatMoney(cents)` via `Intl.NumberFormat` BRL.
+- **Configuração do catálogo online (`/catalogo/catalogo-online`, só dono):** toggle ativar/desativar, campo slug com geração automática e validação, select de exibição de preço, toggle ocultar sem estoque, link de prévia com "Copiar link" e "Abrir prévia".
+- **Badge "Catálogo online"** na lista de pedidos (`/pedidos`) e no detalhe (`/pedidos/[id]`), com nome e link WhatsApp do comprador na seção de cliente.
+
+### Alterado
+- `SCHEMA_VERSION = 13` (`migrateV13`, idempotente, `sqlite_master`, zero `PRAGMA`): `companies.catalogo_ativo`, `catalogo_slug`, `catalogo_exibir_preco`, `catalogo_ocultar_sem_estoque`; `orders.origin`; tabela `catalogo_pedidos`; índice único parcial `idx_companies_catalogo_slug WHERE catalogo_slug IS NOT NULL`. Ver ADR-021.
+- `next.config.js`: headers `noindex/nofollow` e `no-referrer` adicionados para `/loja/:slug*`.
+- Versão sincronizada para `1.18.0` em `gumo.manifest.json`, `package.json`, `lib/health.js` e `tests/governance.test.mjs`.
+- Testes em `tests/catalogo-online.test.mjs` (migração v13, slug inativo/inexistente, isolamento entre empresas, recálculo server-side, faixas de volume, MOQ, criação de rascunho, produto de outra empresa, produto inativo, rate limit, helpers de slug/whatsapp, ocultar sem estoque).
+
+---
+
 ## [1.17.0] — Catálogo de produtos em PDF para o WhatsApp
 
 ### Adicionado

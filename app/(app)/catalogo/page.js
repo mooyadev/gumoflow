@@ -101,6 +101,11 @@ export default async function CatalogPage({ searchParams }) {
               <span>Importar<span className="gf-label-long"> planilha</span></span>
             </Link>
           )}
+          {canEdit && (
+            <Link href="/catalogo/catalogo-online" className="btn" aria-label="Configurar catálogo online">
+              <span>Loja<span className="gf-label-long"> online</span></span>
+            </Link>
+          )}
           <Link href="/catalogo/exportar" className="btn btn-primary" aria-label="Exportar catálogo em PDF">
             <span>Exportar<span className="gf-label-long"> catálogo</span></span>
           </Link>

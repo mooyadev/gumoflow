@@ -18,6 +18,9 @@ const nextConfig = {
       { source: "/p/:token/:path*", headers: PUBLIC_ORDER_HEADERS },
       // Link leve do catálogo (/c/[token]): mesmo cuidado com o token na URL.
       { source: "/c/:token", headers: PUBLIC_ORDER_HEADERS },
+      // Vitrine pública do catálogo online: noindex e no-referrer.
+      { source: "/loja/:slug", headers: PUBLIC_ORDER_HEADERS },
+      { source: "/loja/:slug/:path*", headers: PUBLIC_ORDER_HEADERS },
     ];
   },
   allowedDevOrigins: [process.env.PREVIEW_HOST].filter(Boolean),

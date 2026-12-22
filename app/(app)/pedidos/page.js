@@ -75,6 +75,7 @@ export default async function OrdersPage({ searchParams }) {
         origin,
       }),
       itemsCount: Number(row.items_count || 0),
+      isCatalogo: Number(row.is_catalogo) === 1,
     };
   });
 

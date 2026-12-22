@@ -47,9 +47,11 @@ export default async function OrderPage({ params, searchParams }) {
   const order = await get(
     `SELECT o.*, c.name AS client_name, c.phone AS client_phone,
             c.document AS client_document, c.address AS client_address,
-            (o.share_token IS NOT NULL AND ${SHARE_LINK_ACTIVE_SQL}) AS share_active
+            (o.share_token IS NOT NULL AND ${SHARE_LINK_ACTIVE_SQL}) AS share_active,
+            cp.nome AS catalogo_nome, cp.whatsapp AS catalogo_whatsapp
        FROM orders o
        JOIN clients c ON c.id = o.client_id
+       LEFT JOIN catalogo_pedidos cp ON cp.order_id = o.id
       WHERE o.id = ? AND o.company_id = ?`,
     [orderId, company.id],
   );
@@ -102,6 +104,7 @@ export default async function OrderPage({ params, searchParams }) {
   const host = requestHeaders.get("host") ?? "";
   const origin = host ? `${proto}://${host}` : "";
   const isQuote = order.status === "orcamento";
+  const isCatalogo = order.origin === "catalogo_online";
   const validUntil = quoteValidUntil(order);
   const expired = isQuoteExpired(order);
   const commercialMessage = buildCommercialMessage({
@@ -139,6 +142,11 @@ export default async function OrderPage({ params, searchParams }) {
               {isQuote ? "Orçamento" : "Pedido"} #{orderNumber(order.number)}
             </h1>
             <span className={`badge ${status.cls}`}>{status.label}</span>
+            {isCatalogo && (
+              <span className="badge gf-badge-catalogo" title="Originado pelo catálogo online">
+                Catálogo online
+              </span>
+            )}
           </div>
           <p className="muted">
             {order.client_name} · criado em {formatDateTime(order.created_at)}
@@ -362,6 +370,27 @@ export default async function OrderPage({ params, searchParams }) {
             {order.client_phone && <span className="muted small">Telefone: {order.client_phone}</span>}
             {order.client_address && <span className="muted small">{order.client_address}</span>}
           </div>
+          {isCatalogo && order.catalogo_nome && (
+            <div className="gf-catalogo-buyer" style={{ marginTop: "0.75rem", padding: "0.5rem 0.75rem", background: "var(--claro)", borderRadius: "6px", borderLeft: "3px solid var(--azul-flow)" }}>
+              <p className="muted small" style={{ margin: 0 }}>
+                <strong>Comprador (catálogo online):</strong>{" "}
+                {order.catalogo_nome}
+                {order.catalogo_whatsapp && (
+                  <>
+                    {" · "}
+                    <a
+                      href={`https://wa.me/55${order.catalogo_whatsapp}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="gf-inline-link"
+                    >
+                      WhatsApp
+                    </a>
+                  </>
+                )}
+              </p>
+            </div>
+          )}
 
           <h2 className="mt">Pagamento</h2>
           <div className="stack-tight">
