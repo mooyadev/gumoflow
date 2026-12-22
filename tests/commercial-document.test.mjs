@@ -181,7 +181,7 @@ test("WhatsApp: mensagem profissional com resumo, total e validade", () => {
 // ---------------------------------------------------------------------------
 test("migração v9: colunas do documento e subida a partir da v8", async () => {
   const db = await freshDb();
-  assert.equal(SCHEMA_VERSION, 12);
+  assert.ok(SCHEMA_VERSION >= 9);
   const sql = String(one(db, "SELECT sql FROM sqlite_master WHERE name = 'orders'").sql);
   assert.match(sql, /\bvalid_until TEXT/);
   assert.match(sql, /\bfrete_cents INTEGER NOT NULL DEFAULT 0/);

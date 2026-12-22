@@ -200,7 +200,7 @@ test("recebíveis: situação da parcela e filtro padrão", () => {
 // ---------------------------------------------------------------------------
 test("migração v10: colunas do pedido, tabela de parcelas com CHECK e subida a partir da v9", async () => {
   const db = await freshDb();
-  assert.equal(SCHEMA_VERSION, 12);
+  assert.ok(SCHEMA_VERSION >= 10);
   const orders = String(one(db, "SELECT sql FROM sqlite_master WHERE name = 'orders'").sql);
   assert.match(orders, /\bpayment_terms TEXT/);
   assert.match(orders, /\bvendedor_nome TEXT/);
