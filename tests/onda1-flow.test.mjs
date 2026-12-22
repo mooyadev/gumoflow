@@ -412,9 +412,12 @@ test("link público: empresa arquivada não abre nem aprova; token malformado é
   assert.equal(one(db, "SELECT status FROM orders WHERE id = ?", orderId).status, "orcamento");
 
   exec(db, "UPDATE companies SET archived_at = NULL WHERE id = ?", seed.companyId);
-  const approved = await approvePublicQuoteCore(db, link.token);
+  const approved = await approvePublicQuoteCore(db, link.token, { approvedBy: "Maria" });
   assert.equal(approved.ok, true);
-  assert.equal(one(db, "SELECT status FROM orders WHERE id = ?", orderId).status, "aprovado");
+  // v1.19.0 (ADR-022): o aceite do cliente não converte o orçamento.
+  const row = one(db, "SELECT status, client_approved_at FROM orders WHERE id = ?", orderId);
+  assert.equal(row.status, "orcamento");
+  assert.ok(row.client_approved_at);
 
   assert.equal(await findPublicOrder(db, "' OR 1=1 --"), null);
   assert.equal(await findPublicOrder(db, ""), null);
@@ -451,7 +454,7 @@ test("link público: expira sozinho em 30 dias e o expirado não abre nem aprova
   assert.ok(daysUntil(db, renewed.expiresAt) > 29.9);
   assert.equal(await findPublicOrder(db, link.token), null);
   assert.ok(await findPublicOrder(db, renewed.token));
-  assert.equal((await approvePublicQuoteCore(db, renewed.token)).ok, true);
+  assert.equal((await approvePublicQuoteCore(db, renewed.token, { approvedBy: "Maria" })).ok, true);
 });
 
 test("link público: gerar novo renova os 30 dias; revogar apaga token e validade", async () => {

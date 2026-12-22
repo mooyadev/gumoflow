@@ -250,13 +250,15 @@ test("confirmar pedido 30/60/90 gera 3 parcelas com soma exata; repetir não dup
   assert.equal(one(db, "SELECT COUNT(*) AS n FROM pedido_parcelas WHERE pedido_id = ?", id).n, 3);
 });
 
-test("aprovação pelo link público também gera as parcelas", async () => {
+test("aprovação pelo link público não gera parcelas; a conversão pelo vendedor gera", async () => {
   const db = await freshDb();
   const s = seedCompany(db);
   const id = await quote(db, s, { quantity: 1, extras: { paymentTerms: "30_60" } });
   run(db, "UPDATE orders SET share_token = 'abcdef0123456789abcdef0123456789', share_expires_at = datetime('now', '+1 day') WHERE id = ?", id);
-  const approved = await approvePublicQuoteCore(db, "abcdef0123456789abcdef0123456789");
+  const approved = await approvePublicQuoteCore(db, "abcdef0123456789abcdef0123456789", { approvedBy: "Maria" });
   assert.equal(approved.ok, true);
+  assert.equal(one(db, "SELECT COUNT(*) AS n FROM pedido_parcelas").n, 0);
+  assert.equal((await convertQuoteToOrderCore(db, { companyId: s.companyId, orderId: id })).ok, true);
   const parcelas = rows(db, "SELECT valor_cents FROM pedido_parcelas WHERE pedido_id = ? AND company_id = ?", id, s.companyId);
   assert.deepEqual(parcelas.map((p) => p.valor_cents), [500, 500]);
 });

@@ -2,11 +2,13 @@ import { notFound } from "next/navigation";
 import { all, getDB } from "@/lib/db";
 import { formatIsoDateBr, isQuoteExpired, quoteValidUntil } from "@/lib/order-commercial";
 import { brl, formatDateTime, orderNumber } from "@/lib/format";
+import { paymentTermsSummary } from "@/lib/payment-terms";
 import { generatePixQr, normalizePixText, shouldShowPixForOrder } from "@/lib/pix";
 import { findPublicOrder } from "@/lib/share-link";
 import { STATUS } from "@/lib/status";
 import { normalizeThemeAccent } from "@/lib/themes";
-import { ApproveQuoteForm, CopyPixButton } from "./public-actions";
+import { buildQuoteAdjustWhatsAppUrl, buildQuoteApprovedWhatsAppUrl } from "@/lib/whatsapp";
+import { ApproveQuoteForm, CopyPixButton, QuoteViewBeacon } from "./public-actions";
 import "./public.css";
 
 // Link público com token: nunca indexar e nunca vazar a URL (com o token) no Referer.
@@ -30,9 +32,8 @@ function bytesToDataUrl(rawLogo, mime) {
   return `data:${mime || "image/png"};base64,${b64}`;
 }
 
-export default async function PublicOrderPage({ params, searchParams }) {
+export default async function PublicOrderPage({ params }) {
   const { token } = await params;
-  const query = await searchParams;
   const cleanToken = String(token ?? "").trim();
   if (!cleanToken) notFound();
 
@@ -50,12 +51,24 @@ export default async function PublicOrderPage({ params, searchParams }) {
   );
 
   const numFormatted = orderNumber(order.number);
-  const status = STATUS[order.status] ?? { label: order.status, cls: "badge-plain" };
-  const docLabel = order.status === "orcamento" ? "Orçamento" : "Pedido";
-  const pdfModel = order.status === "orcamento" ? "orcamento" : "pedido";
+  const isQuote = order.status === "orcamento";
+  const approved = Boolean(order.client_approved_at) && order.status !== "cancelado";
+  const expired = isQuoteExpired(order) && !approved;
+  const status = isQuote && approved
+    ? { label: "Aprovado pelo cliente", cls: "badge-ok" }
+    : expired
+      ? { label: "Validade vencida", cls: "badge-warn" }
+      : STATUS[order.status] ?? { label: order.status, cls: "badge-plain" };
+  const docLabel = isQuote ? "Orçamento" : "Pedido";
+  const pdfModel = isQuote ? "orcamento" : "pedido";
   const logoSrc = bytesToDataUrl(order.company_logo, order.company_mime);
   const companyDisplay = order.company_name?.trim() || "Gumô Flow";
   const themeAccent = normalizeThemeAccent(order.theme_accent);
+
+  const subtotalCents = items.reduce((sum, item) => sum + item.unit_price_cents * item.quantity, 0);
+  const whatsapp = { companyWhatsapp: order.company_whatsapp, numberFormatted: numFormatted };
+  const adjustUrl = buildQuoteAdjustWhatsAppUrl(whatsapp);
+  const approvedUrl = buildQuoteApprovedWhatsAppUrl({ ...whatsapp, approvedBy: order.client_approved_by });
 
   let pixData = null;
   if (shouldShowPixForOrder(order, order.status)) {
@@ -77,6 +90,7 @@ export default async function PublicOrderPage({ params, searchParams }) {
 
   return (
     <div className="gf-pub-page" data-accent={themeAccent}>
+      {isQuote && <QuoteViewBeacon token={cleanToken} />}
       <main className="gf-pub-shell">
         {/* Cabeçalho da Empresa + Pedido */}
         <header className="gf-pub-header">
@@ -98,8 +112,8 @@ export default async function PublicOrderPage({ params, searchParams }) {
               </div>
               <p className="gf-pub-meta">
                 {order.client_name} · {formatDateTime(order.created_at)}
-                {order.status === "orcamento" &&
-                  ` · ${isQuoteExpired(order) ? "validade vencida em" : "válido até"} ${formatIsoDateBr(quoteValidUntil(order))}`}
+                {isQuote &&
+                  ` · ${expired ? "validade vencida em" : "válido até"} ${formatIsoDateBr(quoteValidUntil(order))}`}
               </p>
             </div>
           </div>
@@ -129,25 +143,44 @@ export default async function PublicOrderPage({ params, searchParams }) {
           </a>
         </header>
 
-        {/* Confirmação de aprovação */}
-        {(query?.aprovado === "1" || order.client_approved_at) && (
-          <p className="ok" style={{ marginBottom: 0 }}>
-            {order.client_approved_at
-              ? `Orçamento aprovado pelo cliente em ${formatDateTime(order.client_approved_at)}.`
-              : "Orçamento aprovado com sucesso!"}
+        {approved && (
+          <section className="gf-pub-approved" role="status">
+            <div>
+              <strong>Orçamento aprovado</strong>
+              <p>
+                {order.client_approved_by ? `Por ${order.client_approved_by} em ` : "Em "}
+                {formatDateTime(order.client_approved_at)}.
+                {isQuote && ` ${companyDisplay} vai confirmar o pedido com você.`}
+              </p>
+            </div>
+            {isQuote && approvedUrl && (
+              <a className="btn" href={approvedUrl} target="_blank" rel="noreferrer">
+                Avisar no WhatsApp
+              </a>
+            )}
+          </section>
+        )}
+
+        {isQuote && expired && (
+          <p className="alert" style={{ marginBottom: 0 }}>
+            A validade deste orçamento venceu em {formatIsoDateBr(quoteValidUntil(order))}. Peça uma
+            atualização a {companyDisplay} para aprovar.
           </p>
         )}
 
-        {/* Aprovação rápida pelo cliente (somente quando ainda é orçamento) */}
-        {order.status === "orcamento" && (
+        {isQuote && !approved && !expired && (
           <section className="gf-pub-approve-card" aria-label="Aprovação do orçamento">
             <div>
-              <strong>Aprovar este orçamento</strong>
+              <strong>Tudo certo com este orçamento?</strong>
               <p>
-                Confirme online para liberar o pedido com {companyDisplay}.
+                Total de {brl(order.total_cents)}, válido até {formatIsoDateBr(quoteValidUntil(order))}.
               </p>
             </div>
-            <ApproveQuoteForm token={cleanToken} />
+            <ApproveQuoteForm
+              token={cleanToken}
+              defaultName={order.client_name ?? ""}
+              adjustUrl={adjustUrl}
+            />
           </section>
         )}
 
@@ -244,22 +277,28 @@ export default async function PublicOrderPage({ params, searchParams }) {
             </table>
           </div>
 
-          {(Number(order.frete_cents) > 0 || Number(order.servicos_cents) > 0) && (
-            <dl className="gf-pub-extras">
-              {Number(order.frete_cents) > 0 && (
-                <div>
-                  <dt>Frete</dt>
-                  <dd>{brl(order.frete_cents)}</dd>
-                </div>
-              )}
-              {Number(order.servicos_cents) > 0 && (
-                <div>
-                  <dt>Serviços adicionais</dt>
-                  <dd>{brl(order.servicos_cents)}</dd>
-                </div>
-              )}
-            </dl>
-          )}
+          <dl className="gf-pub-extras">
+            <div>
+              <dt>Subtotal</dt>
+              <dd>{brl(subtotalCents)}</dd>
+            </div>
+            {Number(order.frete_cents) > 0 && (
+              <div>
+                <dt>Frete</dt>
+                <dd>{brl(order.frete_cents)}</dd>
+              </div>
+            )}
+            {Number(order.servicos_cents) > 0 && (
+              <div>
+                <dt>Serviços adicionais</dt>
+                <dd>{brl(order.servicos_cents)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Condição de pagamento</dt>
+              <dd className="gf-pub-terms">{paymentTermsSummary(order.payment_terms, order.total_cents)}</dd>
+            </div>
+          </dl>
           {order.observacoes && (
             <p className="gf-pub-notes">
               <strong>Observações:</strong> {order.observacoes}

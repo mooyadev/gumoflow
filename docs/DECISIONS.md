@@ -164,3 +164,15 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
   - (6) **Vitrine fora de indexação:** `noindex/nofollow` e `Referrer-Policy: no-referrer` via `next.config.js`, mesmo padrão de `/p/[token]` e `/c/[token]`.
 - **Consequências:** A vitrine não tem autenticação do comprador — qualquer pessoa com o link acessa. Para proteção, o catálogo pode ser desativado a qualquer momento. O cliente criado anonimamente aparece na lista de clientes com o nome e WhatsApp fornecidos; uma limpeza manual ou automática futura pode unificar esses clientes com os já cadastrados pelo CNPJ. A faixa de atacado funciona normalmente (o comprador anônimo não tem desconto de cliente). A tabela `catalogo_pedidos` permite futuramente exibir um histórico de compras pelo WhatsApp sem expor o restante do sistema.
 
+## ADR-022 — Radar de abertura contado pelo navegador e aceite do cliente sem conversão automática
+
+- **Contexto:** O vendedor manda o orçamento no WhatsApp e não sabe se o cliente abriu. A página `/p/[token]` já tinha aprovação, mas ela mudava o status para `aprovado` e gerava parcelas na hora, sem conferir estoque nem registrar quem aprovou. Prévias de link do WhatsApp e robôs baixam a página e gerariam aberturas falsas.
+- **Decisão:**
+  - (1) **Contagem por aviso do navegador** (`POST /p/[token]/visita`), não na renderização: robôs e prévias só baixam o HTML, e o Server Component não enxerga o método `HEAD`. O servidor ainda filtra por User-Agent, cabeçalhos de prefetch e sessão da equipe. Só orçamento aberto conta.
+  - (2) **Debounce de 60s** com `INSERT ... ON CONFLICT DO UPDATE ... WHERE ... RETURNING` em `quote_view_hits`: acessos simultâneos contam uma vez. A janela começa na última abertura contada.
+  - (3) **IP só como SHA-256 com `SESSION_SECRET`**: sem segredo, o espaço de IPv4 é pequeno e o hash poderia ser revertido por tentativa. O rate limit usa o mesmo hash.
+  - (4) **O aceite não converte.** `client_approved_*` é gravado com o status em `orcamento`; o vendedor converte com 1 clique pelo fluxo atômico já existente (ADR-017), que confere o estoque e gera as parcelas.
+  - (5) **O aceite vale para a versão vista:** editar o orçamento aberto apaga o aceite. Depois da conversão, o registro é mantido.
+  - (6) **ntfy é best-effort:** roda depois da resposta (`after`), com timeout de 2,5s e sem lançar erro. O tópico funciona como senha: mínimo de 8 caracteres, mascarado na tela e fora das rotas públicas. O aviso leva só o número do orçamento e o link do painel, porque o ntfy.sh é um serviço externo.
+  - (7) **Abrir o link não altera `orders.updated_at`**, para não contar como atividade da empresa no Health Score (ADR-016).
+- **Consequências:** Cliente com JavaScript desligado não é contado e não aprova pelo link. Links criados antes da v1.19.0 aparecem como "Não aberto" até a próxima abertura, porque não havia registro. Pessoas diferentes atrás do mesmo IP contam uma vez por minuto. A equipe só é reconhecida quando está logada no mesmo navegador. Pedidos aprovados pelo link antes desta versão seguem com status `aprovado`, sem nome de quem aprovou.
