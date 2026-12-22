@@ -199,3 +199,13 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
   - (4) **Cliente reaproveitado por empresa + telefone**, comparando só dígitos, com ou sem 55. O cadastro não é alterado, porque o comprador não é autenticado; o nome digitado fica em `catalogo_pedidos`.
   - (5) **Pedido da vitrine conta como atividade só depois de tratado** (`updated_at > created_at`).
 - **Consequências:** Um ataque com muitos IPs pode esgotar o teto e pausar os pedidos da loja por até uma hora, o que é melhor que encher o painel. Quem digitar o telefone de um cliente tem o pedido ligado a ele, então a equipe confere antes de converter. Imagens com `?v=` podem ficar no cache do navegador depois que a loja é desligada.
+
+## ADR-025 — Foto com IA: motivo do provedor no log e etapas independentes
+
+- **Contexto:** 429, 500, 503 e falha de rede viravam o mesmo `503 transient`, sem log. Não dava para saber se era sobrecarga ou cota, e a tela pedia para tentar de novo mesmo quando não adiantava.
+- **Decisão:**
+  - (1) **Uma linha JSON por tentativa com falha** em `console.error`, com o texto do provedor limpo de chave e base64 e cortado em 500 caracteres. O texto técnico não vai para a tela.
+  - (2) **429 é separado pelo corpo do erro:** `quotaId` diário, `limit: 0` ou mensagem de cota/faturamento sem limite por minuto viram `provider_quota`; o resto segue `transient`. O retry automático vale para todo 429.
+  - (3) **`provider_quota` não é `quota`:** `quota` é a cota mensal da empresa no Gumô Flow; `provider_quota` é a da conta na Gemini.
+  - (4) **Etapas independentes** (`lib/product-ai-steps.js`): complementa o ADR-019. A leitura usa a foto original e outro modelo, então não depende do fundo.
+- **Consequências:** Se o Google mudar o texto ou os `quotaId`, um 429 pode ser classificado errado, mas o log mantém o motivo original. Se o fundo falhar, a leitura ainda usa 1 crédito quando dá certo. `GEMINI_IMAGE_MODEL` e `GEMINI_VISION_MODEL` continuam trocando os modelos sem novo código.

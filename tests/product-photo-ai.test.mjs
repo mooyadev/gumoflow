@@ -14,6 +14,7 @@ import {
   standardizeProductPhoto,
   validateAiUpload,
 } from "../lib/product-ai.js";
+import { runPhotoAiSteps, stepsToRun } from "../lib/product-ai-steps.js";
 import {
   deleteProductPhoto,
   getPhotoBucket,
@@ -108,7 +109,7 @@ function fakeBucket() {
 }
 
 function jsonResponse(status, body) {
-  return { ok: status >= 200 && status < 300, status, json: async () => body };
+  return { ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) };
 }
 
 const IMAGE_OK = {
@@ -233,6 +234,161 @@ test("Gemini: 429 duas vezes → erro amigável, retryable, sem texto técnico",
   assert.equal(network.code, "transient");
   const bad = await callGeminiGenerateContent({ apiKey: "k", model: "m", body: {}, fetchImpl: async () => jsonResponse(400, {}), sleepImpl: noSleep });
   assert.deepEqual([bad.status, bad.code, bad.retryable], [502, "ai_error", true]);
+});
+
+// ---------------------------------------------------------------------------
+// Diagnóstico do provedor: log estruturado e códigos distintos (v1.20.2)
+// ---------------------------------------------------------------------------
+const quota429 = (quotaId, message = "You exceeded your current quota, please check your plan and billing details.") => ({
+  error: {
+    code: 429,
+    status: "RESOURCE_EXHAUSTED",
+    message,
+    details: [{ "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations: [{ quotaId }] }],
+  },
+});
+
+async function callLogged(t, fetchImpl, apiKey = "chave-secreta-123") {
+  const spy = t.mock.method(console, "error", () => {});
+  const result = await callGeminiGenerateContent({
+    apiKey,
+    model: "modelo-x",
+    body: { inlineData: { data: "FOTOBASE64" } },
+    fetchImpl,
+    sleepImpl: noSleep,
+  });
+  const lines = spy.mock.calls.map((c) => c.arguments[0]);
+  spy.mock.restore();
+  return { result, lines, logs: lines.map((l) => JSON.parse(l)) };
+}
+
+test("Gemini: cota do provedor e modelo indisponível não se confundem com sobrecarga", async (t) => {
+  const cases = [
+    [429, quota429("GenerateRequestsPerDayPerProjectPerModel-FreeTier"), "provider_quota", false, 2],
+    [429, quota429("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "Quota exceeded, limit: 0, model: x"), "provider_quota", false, 2],
+    [429, { error: { message: "You exceeded your current quota, please check your plan and billing details." } }, "provider_quota", false, 2],
+    [429, quota429("GenerateRequestsPerMinutePerProjectPerModel"), "transient", true, 2],
+    [404, { error: { status: "NOT_FOUND", message: "models/modelo-x is not found" } }, "model_unavailable", false, 1],
+    [503, { error: { status: "UNAVAILABLE", message: "The model is overloaded." } }, "transient", true, 2],
+    [500, {}, "transient", true, 2],
+  ];
+  for (const [status, body, code, retryable, attempts] of cases) {
+    const { result, logs } = await callLogged(t, async () => jsonResponse(status, body));
+    assert.deepEqual([result.status, result.code, result.retryable], [503, code, retryable], `${status} → ${code}`);
+    assert.equal(logs.length, attempts);
+    assert.doesNotMatch(result.error, /quota exceeded|RESOURCE_EXHAUSTED|modelo-x|not found/i);
+  }
+});
+
+test("Gemini: log traz modelo, status e motivo do provedor em cada tentativa", async (t) => {
+  const { logs } = await callLogged(t, async () => jsonResponse(429, quota429("RequestsPerDay")));
+  assert.equal(logs[1].event, "gemini_generate_content_error");
+  assert.equal(logs[1].model, "modelo-x");
+  assert.equal(logs[1].upstreamStatus, 429);
+  assert.equal(logs[1].upstreamCode, "RESOURCE_EXHAUSTED");
+  assert.match(logs[1].upstreamMessage, /exceeded your current quota/);
+  assert.deepEqual(logs[1].quotaIds, ["RequestsPerDay"]);
+  assert.deepEqual(logs.map((l) => [l.attempt, l.willRetry]), [[1, true], [2, false]]);
+
+  const html = await callLogged(t, async () => ({ ok: false, status: 503, text: async () => "<html>Service Unavailable</html>" }));
+  assert.match(html.logs[0].upstreamMessage, /Service Unavailable/);
+
+  const network = await callLogged(t, async () => {
+    throw new TypeError("fetch failed");
+  });
+  assert.deepEqual([network.logs[0].upstreamStatus, network.logs[0].upstreamCode], [null, "TypeError"]);
+});
+
+test("Gemini: log nunca leva chave de API nem imagem base64", async (t) => {
+  const googleKey = `AIza${"b".repeat(35)}`;
+  const base64 = "iVBORw0KGgo/+A".repeat(40);
+  const message = `Consumer 'api_key:${googleKey}' chave-secreta-123 inválida: ${base64}`;
+  const { lines, logs } = await callLogged(t, async () => jsonResponse(403, { error: { message } }));
+  for (const secret of [googleKey, "chave-secreta-123", "iVBORw0KGgo", "FOTOBASE64"]) assert.ok(!lines[0].includes(secret), secret);
+  assert.ok(logs[0].upstreamMessage.length <= 500);
+
+  const thrown = await callLogged(t, async () => {
+    throw new Error("falha com chave-secreta-123");
+  });
+  assert.ok(!thrown.lines[0].includes("chave-secreta-123"));
+});
+
+test("GEMINI_IMAGE_MODEL troca o modelo da padronização", async () => {
+  const db = await freshDb();
+  const s = seedCompany(db);
+  let url = "";
+  const result = await standardizeProductPhoto(db, {
+    companyId: s.companyId,
+    userEmail: s.email,
+    bytes: PHOTO,
+    mime: "image/jpeg",
+    env: ENV,
+    modelEnv: { GEMINI_IMAGE_MODEL: "outro-modelo-image" },
+    fetchImpl: async (target) => {
+      url = target;
+      return jsonResponse(200, IMAGE_OK);
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.match(url, /models\/outro-modelo-image:generateContent$/);
+});
+
+// ---------------------------------------------------------------------------
+// Etapas independentes na tela: "Removendo fundo" falhar não trava "Lendo embalagem"
+// ---------------------------------------------------------------------------
+async function runSteps(steps, handlers) {
+  const status = {};
+  const failures = {};
+  const ran = [];
+  const wrap = (key) => async () => {
+    ran.push(key);
+    return handlers[key]();
+  };
+  await runPhotoAiSteps(steps, {
+    handlers: { fundo: wrap("fundo"), embalagem: wrap("embalagem") },
+    onStatus: (key, value) => (status[key] = value),
+    onFailure: (key, failure) => (failures[key] = failure),
+  });
+  return { status, failures, ran };
+}
+
+test("etapas: fundo falhou → embalagem segue; nenhuma fica pendente", async () => {
+  for (const [code, retryable] of [["transient", true], ["provider_quota", false], ["model_unavailable", false]]) {
+    const out = await runSteps(["fundo", "embalagem"], {
+      fundo: async () => ({ ok: false, code, retryable, error: "x" }),
+      embalagem: async () => ({ ok: true }),
+    });
+    assert.deepEqual(out.status, { fundo: "error", embalagem: "done" }, code);
+    assert.equal(out.failures.fundo.retryable, retryable);
+  }
+  const thrown = await runSteps(["fundo", "embalagem"], {
+    fundo: async () => {
+      throw new Error("canvas");
+    },
+    embalagem: async () => ({ ok: false, code: "transient", retryable: true, error: "y" }),
+  });
+  assert.deepEqual(thrown.status, { fundo: "error", embalagem: "error" });
+  assert.equal(thrown.failures.fundo.retryable, true);
+  assert.equal(thrown.failures.embalagem.error, "y");
+});
+
+test("etapas: cota da empresa, IA desligada ou sessão expirada encerram sem repetir a mesma recusa", async () => {
+  for (const code of ["quota", "disabled", "not_configured", undefined]) {
+    const out = await runSteps(["fundo", "embalagem"], {
+      fundo: async () => ({ ok: false, code, retryable: false, error: "x" }),
+      embalagem: async () => assert.fail("não deveria ler"),
+    });
+    assert.deepEqual(out.status, { fundo: "error", embalagem: "skipped" });
+    assert.deepEqual(out.ran, ["fundo"]);
+  }
+});
+
+test("etapas: tentar o fundo de novo não relê (nem cobra) embalagem já tratada", () => {
+  assert.deepEqual(stepsToRun("fundo", {}), ["fundo", "embalagem"]);
+  assert.deepEqual(stepsToRun("fundo", { fundo: "error", embalagem: "skipped" }), ["fundo", "embalagem"]);
+  assert.deepEqual(stepsToRun("fundo", { fundo: "error", embalagem: "done" }), ["fundo"]);
+  assert.deepEqual(stepsToRun("fundo", { fundo: "error", embalagem: "error" }), ["fundo"]);
+  assert.deepEqual(stepsToRun("embalagem", { fundo: "error", embalagem: "error" }), ["embalagem"]);
 });
 
 // ---------------------------------------------------------------------------
