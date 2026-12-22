@@ -4,6 +4,24 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ---
 
+## [1.20.1] — Hardening da Vitrine Pública e do Upgrade de Schema
+
+### Corrigido
+- **Upgrade v14 → v15 criava empresa fantasma:** o caminho incremental parava na v13, então um banco na v14 repetia a migração inteira e cada vendedor convidado sem empresa própria ganhava uma. O limite agora é `SCHEMA_VERSION`, e um teste percorre todas as versões a partir da v3.
+- **"Sob consulta" vazava preço:** preço e faixas de atacado iam no HTML da vitrine. Agora não saem do servidor.
+- **Foto e logo da vitrine** pediam login. Novas rotas públicas `/loja/[slug]/foto/[id]` e `/loja/[slug]/logo` (runtime `nodejs`), só para loja ativa e produto à mostra.
+- **Layout da vitrine:** as classes não tinham CSS. Novo `app/loja/[slug]/loja.css`, pensado para 390px, com barra fixa, gaveta do carrinho e checkout.
+- **Confirmação do pedido** sumia ao enviar, porque fechava junto com a gaveta. O total do carrinho também passa a aplicar a faixa de atacado ao somar o mesmo produto.
+- **Links do WhatsApp** da vitrine e do comprador duplicavam o 55. A máscara do checkout aceita o `+55` do preenchimento automático.
+
+### Alterado
+- **Rate limit do pedido público:** IP em SHA-256 com `SESSION_SECRET`, contagem atômica (5 por hora por IP) e novo teto de 60 pedidos por hora por loja.
+- **Pedido da vitrine reaproveita o cliente** ativo da empresa com o mesmo telefone, sem alterar o cadastro.
+- **Health Score:** pedido da vitrine ainda não tratado pela equipe deixa de contar como atividade.
+- Ver ADR-024. Versão sincronizada para `1.20.1`. Testes em `tests/loja-hardening.test.mjs`.
+
+---
+
 ## [1.20.0] — Radar de Clientes Inativos + Repetir Pedido em 1 Clique
 
 ### Adicionado

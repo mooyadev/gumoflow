@@ -10,7 +10,7 @@ import { priceSourceLabel } from "@/lib/pricing";
 import { quoteRadarState } from "@/lib/quote-radar";
 import { nextStatus, STATUS } from "@/lib/status";
 import { SHARE_LINK_ACTIVE_SQL, SHARE_LINK_TTL_DAYS } from "@/lib/share-link";
-import { buildOrderWhatsAppUrl } from "@/lib/whatsapp";
+import { buildOrderWhatsAppUrl, buildStoreWhatsAppUrl } from "@/lib/whatsapp";
 import ConfirmButton from "../../usuarios/confirm-button";
 import CopyLink from "../../usuarios/copy-link";
 import {
@@ -431,7 +431,7 @@ export default async function OrderPage({ params, searchParams }) {
                   <>
                     {" · "}
                     <a
-                      href={`https://wa.me/55${order.catalogo_whatsapp}`}
+                      href={buildStoreWhatsAppUrl(order.catalogo_whatsapp)}
                       target="_blank"
                       rel="noreferrer"
                       className="gf-inline-link"

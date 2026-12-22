@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getDB } from "@/lib/db";
 import { loadCompanyBySlug, loadPublicProducts } from "@/lib/catalogo-online";
 import { VitrinePage } from "./vitrine-page";
+import "./loja.css";
 
 export const metadata = {
   robots: { index: false, follow: false },
@@ -17,23 +18,24 @@ export default async function LojaPage({ params }) {
 
   const products = await loadPublicProducts(db, company.id, {
     ocultarSemEstoque: company.catalogoOcultarSemEstoque,
+    // "Sob consulta": preço e faixas nem saem do servidor.
+    exibirPreco: company.catalogoExibirPreco,
+    slug: company.slug,
   });
 
   // Dados serializados para o Client Component — sem dados sensíveis.
   const companyData = {
-    id: company.id,
     name: company.name,
     whatsapp: company.whatsapp,
-    hasLogo: company.hasLogo,
+    logoUrl: company.logoUrl,
     catalogoExibirPreco: company.catalogoExibirPreco,
-    slug: company.slug,
   };
 
   return (
     <VitrinePage
       company={companyData}
       products={products}
-      slug={slug}
+      slug={company.slug}
     />
   );
 }

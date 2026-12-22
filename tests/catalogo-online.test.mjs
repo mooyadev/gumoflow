@@ -16,10 +16,7 @@ import {
   normalizeSlug,
   slugFromName,
 } from "../lib/catalogo-online.js";
-import {
-  checkCatalogRateLimit,
-  incrementCatalogRateLimit,
-} from "../lib/catalog-rate-limit.js";
+import { claimCatalogIpAttempt } from "../lib/catalog-rate-limit.js";
 
 // ---------------------------------------------------------------------------
 // Adaptador D1 (SQLite real)
@@ -329,35 +326,20 @@ test("produto de outra empresa no pedido retorna erro", async () => {
 // 11. Rate limit: após 5 chamadas, próxima retorna bloqueio
 // ---------------------------------------------------------------------------
 
-test("rate limit: 5 incrementos bloqueiam a 6ª chamada", async () => {
+test("rate limit: 5 tentativas bloqueiam a 6ª", async () => {
   const db = await freshDb();
-  const slug = "loja-rate";
-  const ip = "192.168.1.1";
-
-  // 5 incrementos.
-  for (let i = 0; i < 5; i += 1) {
-    await incrementCatalogRateLimit(db, slug, ip);
-  }
-
-  const check = await checkCatalogRateLimit(db, slug, ip);
-  assert.equal(check.allowed, false);
-  assert.ok(check.retryAfterMinutes > 0);
+  const attempt = { slug: "loja-rate", ip: "192.168.1.1", secret: "s" };
+  for (let i = 0; i < 5; i += 1) assert.equal((await claimCatalogIpAttempt(db, attempt)).allowed, true);
+  const sixth = await claimCatalogIpAttempt(db, attempt);
+  assert.equal(sixth.allowed, false);
+  assert.ok(sixth.retryAfterMinutes > 0);
 });
 
 test("rate limit: IP diferente não é bloqueado pelo mesmo slug", async () => {
   const db = await freshDb();
-  const slug = "loja-rate2";
-
-  // Bloqueia IP 1.
-  for (let i = 0; i < 5; i += 1) {
-    await incrementCatalogRateLimit(db, slug, "10.0.0.1");
-  }
-  const check1 = await checkCatalogRateLimit(db, slug, "10.0.0.1");
-  assert.equal(check1.allowed, false);
-
-  // IP 2 diferente: deve estar livre.
-  const check2 = await checkCatalogRateLimit(db, slug, "10.0.0.2");
-  assert.equal(check2.allowed, true);
+  for (let i = 0; i < 6; i += 1) await claimCatalogIpAttempt(db, { slug: "loja-rate2", ip: "10.0.0.1" });
+  assert.equal((await claimCatalogIpAttempt(db, { slug: "loja-rate2", ip: "10.0.0.1" })).allowed, false);
+  assert.equal((await claimCatalogIpAttempt(db, { slug: "loja-rate2", ip: "10.0.0.2" })).allowed, true);
 });
 
 // ---------------------------------------------------------------------------
