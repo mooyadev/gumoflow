@@ -27,6 +27,7 @@ import { NavLinks } from "./nav";
 import { SidebarNav } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
 import { GumoIADrawer } from "@/components/gumo-ia-drawer";
+import { InstallBanner } from "./install-app";
 import { ThemeSync } from "./theme-sync";
 import "./app-upgrade.css";
 import { CheckIcon } from "@/components/icons";
@@ -259,7 +260,10 @@ export default async function AppLayout({ children }) {
           </div>
         </header>
 
-        <main className="shell">{children}</main>
+        <main className="shell">
+          <InstallBanner />
+          {children}
+        </main>
       </div>
 
       <NavLinks className="tabbar" isOwner={user.isOwner} canReport={canReport} />

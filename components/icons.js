@@ -45,3 +45,20 @@ export function SparklesIcon({ size }) {
     </Icon>
   );
 }
+
+export function InstallIcon({ size }) {
+  return (
+    <Icon size={size}>
+      <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+    </Icon>
+  );
+}
+
+// Símbolo "Compartilhar" do iOS (seta para cima saindo da caixa).
+export function ShareIcon({ size }) {
+  return (
+    <Icon size={size}>
+      <path d="M12 15V3M8 6.5 12 3l4 3.5M8 10H5v11h14V10h-3" />
+    </Icon>
+  );
+}

@@ -5387,3 +5387,63 @@ body:has(.gf-app-v2[data-theme="dark"]) {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* ---------- PWA: convite de instalação e áreas seguras ---------- */
+.gf-install-banner {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .gf-install-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 6px 6px 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  .gf-install-banner > span {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .gf-app-v2 .gf-install-banner .btn {
+    flex: 0 0 auto;
+    min-height: 40px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .gf-install-close {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .gf-install-close:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+
+  /* viewport-fit=cover: topo e menu lateral respeitam o recorte da tela no app instalado */
+  .gf-app-v2 .topbar.gf-global-topbar {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .gf-app-v2 .sidebar.gf-sidebar-v2 {
+    border-top: env(safe-area-inset-top) solid transparent;
+    border-bottom: env(safe-area-inset-bottom) solid transparent;
+  }
+}

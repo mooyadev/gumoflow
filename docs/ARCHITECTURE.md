@@ -22,7 +22,7 @@ O **Gumô Flow** é o SaaS público de vendas, orçamentos, catálogo e controle
 | PDF nativo | `pdf-lib` (geração vetorial com fotos de produto e QR Pix) | `lib/order-pdf.js` |
 | Pix BR Code & QR | Gerador EMVCo/BCB puro + QR ISO/IEC 18004 puro (zero libs nativas) | `lib/pix.js`, `lib/qr.js` |
 | Inteligência Artificial | Gemini Interactions API v1 (`gemini-4-hydrogen`, retry 503/429) + padronização de foto | `lib/gumo-ia.js`, `app/api/ai/chat/route.js`, `app/api/produtos/padronizar-foto/route.js` |
-| PWA | Web App Manifest + Service Worker | `app/manifest.js`, `app/pwa.js`, `public/sw.js` |
+| PWA | Web App Manifest + Service Worker | `app/manifest.js`, `app/pwa.js`, `app/pwa-install-store.js`, `lib/pwa-install.js`, `public/sw.js` (ADR-026) |
 | Governança & CI | Manifesto + Gumô Guard + GitHub Actions | `gumo.manifest.json`, `scripts/gumo-guard.mjs`, `.github/workflows/gumo-guard.yml` |
 
 ---

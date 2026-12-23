@@ -6,8 +6,20 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ## [Não lançado]
 
+### Adicionado
+- **Convite "Instalar app"** no topo do painel, só no celular e quando o navegador oferece a instalação. Pode ser dispensado (`localStorage`) e não aparece no app instalado. O caminho continua em Minha conta e no menu do avatar; no iPhone, ali fica a dica "Compartilhar > Adicionar à Tela de Início".
+- **Tela "Sem conexão"** ao abrir o painel sem internet, sem guardar nenhuma resposta do servidor no aparelho.
+- **Ícone maskable 192×192.**
+
+### Corrigido
+- **Ícones do app fora do padrão 04A:** os PNGs de `public/brand/` tinham os dois quadrantes superiores com o arco invertido. Foram gerados de novo a partir dos 4 paths oficiais.
+- **iPhone:** `apple-mobile-web-app-capable` não chegava ao HTML, porque o Next só emite `mobile-web-app-capable`.
+- **Vitrine `/loja` e pedido `/p`** ofereciam ao cliente final a instalação do painel do lojista. Não anunciam mais o manifest nem registram o service worker.
+- **Topo e menu lateral** respeitam o recorte da tela (`safe-area-inset`).
+
 ### Alterado
 - **Interface sem emojis:** `✨`, `✓` e `✕` viram ícones SVG em traço fino (`components/icons.js`). Regra permanente no `AGENTS.md`.
+- **Manifest:** `start_url` passa a `/`, com `id` fixo em `/pedidos` para não duplicar o app de quem já instalou. Ver ADR-026. Testes em `tests/pwa.test.mjs`.
 
 ---
 

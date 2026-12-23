@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { companyLabel, resolveAccountSection } from "@/lib/account-sections";
+import { InstallCard } from "../install-app";
 import { requireUser } from "@/lib/auth";
 import { getActiveCompany, listArchivedCompanies, listCompanies } from "@/lib/company";
 import { get } from "@/lib/db";
@@ -399,6 +400,8 @@ export default async function AccountPage({ searchParams }) {
           </div>
         </form>
       </section>
+
+      <InstallCard />
 
       <section className="card" id="senha">
         <h2>Trocar senha</h2>

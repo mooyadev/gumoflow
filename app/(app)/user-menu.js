@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/app/login/actions";
 import { ACCOUNT_PROFILE_HREF } from "@/lib/account-sections";
+import { useInstallMode } from "@/app/pwa-install-store";
+import { InstallIcon } from "@/components/icons";
 import { reopenOnboarding } from "./flow-onboarding";
 
 function LogoutIcon() {
@@ -36,6 +38,7 @@ export function UserMenu({ initials, name, email = "", showUsers = false, varian
   const triggerRef = useRef(null);
   const panelId = useId();
   const pathname = usePathname();
+  const canInstall = useInstallMode() !== "none";
   const isSidebar = variant === "sidebar";
 
   useEffect(() => {
@@ -141,6 +144,17 @@ export function UserMenu({ initials, name, email = "", showUsers = false, varian
             </svg>
             Aparência (claro/escuro)
           </Link>
+          {canInstall && (
+            <Link
+              href={`${ACCOUNT_PROFILE_HREF}#instalar`}
+              className="gf-user-menu-item"
+              role="menuitem"
+              onClick={close}
+            >
+              <InstallIcon size={16} />
+              Instalar app
+            </Link>
+          )}
           {showUsers && (
             <Link href="/usuarios" className="gf-user-menu-item" role="menuitem" onClick={close}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
