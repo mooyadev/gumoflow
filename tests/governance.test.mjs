@@ -80,3 +80,11 @@ test("QR Code Pix expõe svgParts seguro e páginas não usam dangerouslySetInne
   assert.equal(loginClient.includes("suporte@gumovibetech.com.br"), true);
   assert.equal(loginClient.includes("gumovibetech@gmail.com"), false);
 });
+
+test("npm run build gera o Worker do OpenNext sem entrar em recursão", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(pkg.scripts.build, "node scripts/build.mjs");
+  const script = readFileSync(new URL("../scripts/build.mjs", import.meta.url), "utf8");
+  assert.match(script, /NEXT_PRIVATE_STANDALONE === "true"/);
+  assert.match(script, /insideOpenNext \? \["next", "build"\] : \["opennextjs-cloudflare", "build"\]/);
+});

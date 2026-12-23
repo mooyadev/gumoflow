@@ -250,3 +250,30 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
   - (7) **Gumô IA:** sem Relatórios nem Financeiro, as consultas de total não rodam. Uma instrução ao modelo sozinha não bastaria.
   - (8) **Rotas devolvem 403; páginas redirecionam e Server Actions recusam** sem executar. O `forbidden()` do Next ainda é experimental.
 - **Consequências:** Quem foi removido antes desta versão teve o vínculo apagado e ainda depende do suporte. O vendedor continua vendo o valor de cada pedido e o CSV de `/pedidos/exportar`, porque trabalha com eles, e portanto consegue somá-los por conta própria.
+
+---
+
+## ADR-029 — Backup JSON por empresa e restauração sem apagar o que é novo
+
+- **Contexto:** A planilha de backup não podia ser restaurada, e a recuperação do D1 volta todas as lojas juntas.
+- **Decisão:**
+  - (1) **Restaurar não apaga registros novos.** Produtos, clientes e pedidos do arquivo voltam ao que eram; o que foi criado depois continua. Voltar a um retrato exato apagaria vendas feitas depois do backup.
+  - (2) **Nenhum id do arquivo é gravado.** Produtos casam por id ou código, clientes por id ou dados de cadastro, pedidos por número, sempre com `company_id` da empresa ativa. Um id alheio no arquivo vira, no máximo, um registro novo na própria empresa.
+  - (3) **Só na empresa de origem.** Quem tem várias lojas não consegue sobrepor uma com o backup da outra.
+  - (4) **Duas etapas:** a prévia só lê e devolve um código calculado do arquivo e do plano. Aplicar exige esse código e a confirmação; se algo do plano mudou, responde 409.
+  - (5) **Um único `db.batch`** com as linhas em parâmetros JSON (`json_each`): poucas instruções, atômico e repetível.
+  - (6) **As movimentações de estoque dos pedidos entram no arquivo**, porque o cancelamento devolve estoque lendo essas linhas. O estoque final é o do backup menos o que saiu em pedidos posteriores.
+  - (7) **Ficam fora do arquivo** senhas, sessões, equipe, link público do pedido, hash de IP, tópico do ntfy e fotos dos produtos. CNPJ e endereço da loja online não são restaurados, por serem únicos entre empresas.
+- **Consequências:** Limite de 15 MB. Pedido recriado precisa de um novo link público e fica com quem restaurou como autor. Pagamentos registrados depois do backup, em pedidos que estão nele, deixam de constar; a prévia mostra quantos.
+
+---
+
+## ADR-030 — Aviso de erro 5xx por e-mail
+
+- **Contexto:** Uma falha em produção só era conhecida quando o cliente reclamava.
+- **Decisão:**
+  - (1) **Resend com `ALERT_EMAIL`**, sem serviço nem biblioteca nova. Os dois são secrets, porque um deploy apaga variáveis criadas no painel.
+  - (2) **Lista do que entra, e não do que sai:** ambiente, padrão da rota (`/p/[token]`, nunca o endereço visitado), método, status, erro, requestId e horário. A mensagem ainda perde e-mails, documentos, telefones, credenciais, links e textos entre aspas; da pilha ficam função, arquivo e linha.
+  - (3) **Cooldown de 15 minutos por rota + erro** no D1, com memória do isolate como reserva quando a falha é o próprio banco. Teto de 10 avisos por hora, porque a cota do Resend também serve aos convites.
+  - (4) **`env.DB` direto**, sem `getDB()`, que pode ser a origem do erro.
+- **Consequências:** Um nome próprio solto, sem aspas, dentro de uma mensagem de erro não é reconhecido pelo filtro. Erros só do navegador e falhas das consultas externas de CNPJ e Google Maps não geram aviso.

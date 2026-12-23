@@ -18,5 +18,8 @@ export async function POST(request) {
     env: null,
     modelEnv: input.env,
   });
-  return aiResponse(result, result.ok ? { image: result.image, mime: result.mime } : {});
+  return aiResponse(result, result.ok ? { image: result.image, mime: result.mime } : {}, {
+    request,
+    route: "/api/produtos/padronizar-foto",
+  });
 }

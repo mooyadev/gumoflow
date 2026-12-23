@@ -1,6 +1,7 @@
 import { getDB } from "@/lib/db";
 import { getCloudflareEnv } from "@/lib/gumo-ia";
 import { handleProvisionTenant } from "@/lib/provision-tenant";
+import { reportServerStatus } from "@/lib/report-error";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,14 @@ export async function POST(request) {
   }
 
   const result = await handleProvisionTenant(request, { db, env });
+  // Sem token configurado o 503 é esperado e qualquer visitante o provocaria.
+  if (env.FLOW_PROVISION_TOKEN || env.NUCLEO_SYNC_TOKEN) {
+    reportServerStatus(result.status, result.body?.error, {
+      route: "/api/internal/provision-tenant",
+      method: "POST",
+      headers: request.headers,
+    });
+  }
   return Response.json(result.body, {
     status: result.status,
     headers: { "Cache-Control": "no-store, max-age=0" },
