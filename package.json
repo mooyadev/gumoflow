@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/build.mjs",
+    "build": "next build",
     "start": "next start",
     "guard": "node scripts/gumo-guard.mjs",
     "test": "node --test tests/*.test.mjs"

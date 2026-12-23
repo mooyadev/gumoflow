@@ -37,7 +37,6 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 - **Título "Catálogo" cortado** no celular: os três botões vão para a linha de baixo. Cartões de Conta e Importar deixam de ficar colados.
 
 ### Alterado
-- **`npm run build` gera o Worker do OpenNext** (`scripts/build.mjs`), e não só o build do Next. O preview da Cloudflare nos branches publica com `wrangler versions upload`, que precisa de `.open-next/` pronto.
 - **Interface sem emojis:** `✨`, `✓` e `✕` viram ícones SVG em traço fino (`components/icons.js`). Regra permanente no `AGENTS.md`.
 - **Manifest:** `start_url` passa a `/`, com `id` fixo em `/pedidos` para não duplicar o app de quem já instalou. Ver ADR-026. Testes em `tests/pwa.test.mjs`.
 
