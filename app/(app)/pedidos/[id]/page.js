@@ -27,7 +27,8 @@ import RepeatNotice from "../repeat-notice";
 import ShareActions from "./share-actions";
 import { commissionCents, installmentBucket, paymentTermsSummary } from "@/lib/payment-terms";
 import { loadOrderInstallments } from "@/lib/receivables";
-import { getCompanyRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import { markPaid, undoPaid } from "../../financeiro/actions";
 import {
   changeStatus,
@@ -84,11 +85,11 @@ export default async function OrderPage({ params, searchParams }) {
     [orderId],
   );
 
-  const [installments, role] = await Promise.all([
+  const [installments, access] = await Promise.all([
     loadOrderInstallments(await getDB(), { companyId: company.id, orderId }),
-    getCompanyRole(user, company.id),
+    getCompanyAccess(user, company.id),
   ]);
-  const isManager = role === "dono";
+  const canFinance = can(access, "financeiro");
   const commission = commissionCents({
     totalCents: order.total_cents,
     freteCents: order.frete_cents,
@@ -450,7 +451,7 @@ export default async function OrderPage({ params, searchParams }) {
             {order.vendedor_nome && (
               <span className="muted small">
                 Vendedor: {order.vendedor_nome}
-                {isManager && Number(order.comissao_pct) > 0
+                {canFinance && Number(order.comissao_pct) > 0
                   ? ` · comissão ${String(order.comissao_pct).replace(".", ",")}% (${brl(commission)})`
                   : ""}
               </span>
@@ -475,7 +476,7 @@ export default async function OrderPage({ params, searchParams }) {
                         <span className="badge badge-warn">Vence hoje</span>
                       ) : null}
                     </span>
-                    {isManager && bucket === "pago" && (
+                    {canFinance && bucket === "pago" && (
                       <ConfirmButton
                         action={undoPaid}
                         message="Desfazer este pagamento? A parcela volta para as contas em aberto."
@@ -485,7 +486,7 @@ export default async function OrderPage({ params, searchParams }) {
                         className="btn btn-sm"
                       />
                     )}
-                    {isManager && bucket !== "pago" && (
+                    {canFinance && bucket !== "pago" && (
                       <form action={markPaid}>
                         <input type="hidden" name="parcelaId" value={parcela.id} />
                         <input type="hidden" name="orderId" value={order.id} />

@@ -80,11 +80,11 @@ function isActive(pathname, href) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function NavLinks({ className, isOwner = false, canReport = false }) {
+export function NavLinks({ className, isOwner = false, modules = {} }) {
   const pathname = usePathname();
   const items = [
     ...links,
-    ...(canReport ? [reportLink] : []),
+    ...(modules.relatorios ? [reportLink] : []),
     ...(isOwner ? [ownerLink] : []),
   ];
   return (

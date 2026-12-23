@@ -12,12 +12,13 @@ function isActive(pathname, href) {
 
 export function SidebarNav({
   isOwner = false,
-  canReport = false,
+  modules = {},
   pendingQuotes = 0,
   lowStock = 0,
   dueReceivables = 0,
 }) {
   const pathname = usePathname();
+  const hasManagement = isOwner || Object.values(modules).some(Boolean);
   const searchParams = useSearchParams();
   // "Configurações" = empresa. A seção pessoal (/conta?secao=perfil) pertence
   // ao menu de conta do rodapé, então não acende este item.
@@ -116,10 +117,11 @@ export function SidebarNav({
         </Link>
       </div>
 
+      {hasManagement && (
       <div className="gf-nav-group">
         <span className="gf-nav-label">Gestão</span>
 
-        {canReport && (
+        {modules.relatorios && (
           <Link
             href="/relatorios"
             className={itemClass("/relatorios")}
@@ -135,7 +137,7 @@ export function SidebarNav({
           </Link>
         )}
 
-        {canReport && (
+        {modules.financeiro && (
           <Link
             href="/financeiro"
             className={itemClass("/financeiro")}
@@ -156,7 +158,7 @@ export function SidebarNav({
           </Link>
         )}
 
-        {canReport && (
+        {modules.equipe && (
           <Link
             href="/equipe"
             className={itemClass("/equipe")}
@@ -186,19 +188,22 @@ export function SidebarNav({
           </Link>
         )}
 
-        <Link
-          href={ACCOUNT_COMPANY_HREF}
-          className={onProfileSection && !pendingPath ? "gf-nav-item" : itemClass("/conta")}
-          aria-current={onProfileSection && !pendingPath ? undefined : isCurrent("/conta")}
-          onClick={(event) => handleNavClick("/conta", event)}
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
-          <span>Configurações</span>
-        </Link>
+        {modules.configuracoes && (
+          <Link
+            href={ACCOUNT_COMPANY_HREF}
+            className={onProfileSection && !pendingPath ? "gf-nav-item" : itemClass("/conta")}
+            aria-current={onProfileSection && !pendingPath ? undefined : isCurrent("/conta")}
+            onClick={(event) => handleNavClick("/conta", event)}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span>Configurações</span>
+          </Link>
+        )}
       </div>
+      )}
     </nav>
   );
 }

@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { get, getDB, run } from "@/lib/db";
 import { normalizePackNumber, parseTierRows, replaceTierStatements } from "@/lib/pricing";
-import { canManageCompany } from "@/lib/roles";
+import { canUseModule } from "@/lib/roles";
 import { stockStatements } from "@/lib/stock";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import {
@@ -83,8 +83,8 @@ function readVolumeFields(formData, back) {
 export async function createProduct(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  // Preço e catálogo são do dono da empresa. O vendedor só monta pedido.
-  if (!(await canManageCompany(user.id, company.id))) redirect("/catalogo?erro=dono");
+  // Exige o módulo de catálogo, preços e estoque. O vendedor só monta pedido.
+  if (!(await canUseModule(user.id, company.id, "catalogo"))) redirect("/catalogo?erro=dono");
 
   const name = text(formData.get("name"));
   const code = text(formData.get("code")).toUpperCase();
@@ -184,7 +184,7 @@ export async function createProduct(formData) {
 export async function updateProduct(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  if (!(await canManageCompany(user.id, company.id))) redirect("/catalogo?erro=dono");
+  if (!(await canUseModule(user.id, company.id, "catalogo"))) redirect("/catalogo?erro=dono");
 
   const id = parseInteger(formData.get("id"));
   const product = await get("SELECT id FROM products WHERE id = ? AND company_id = ?", [id, company.id]);
@@ -256,8 +256,8 @@ export async function updateProduct(formData) {
 export async function saveProductPhoto(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  if (!(await canManageCompany(user.id, company.id))) {
-    return { ok: false, error: "Só o dono da empresa pode mudar o catálogo." };
+  if (!(await canUseModule(user.id, company.id, "catalogo"))) {
+    return { ok: false, error: "Seu usuário não pode mudar o catálogo." };
   }
 
   const id = parseInteger(formData.get("id"));
@@ -288,8 +288,8 @@ export async function saveProductPhoto(formData) {
 export async function removeProductPhoto(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  if (!(await canManageCompany(user.id, company.id))) {
-    return { ok: false, error: "Só o dono da empresa pode mudar o catálogo." };
+  if (!(await canUseModule(user.id, company.id, "catalogo"))) {
+    return { ok: false, error: "Seu usuário não pode mudar o catálogo." };
   }
 
   const id = parseInteger(formData.get("id"));
@@ -310,7 +310,7 @@ export async function removeProductPhoto(formData) {
 export async function adjustStock(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  if (!(await canManageCompany(user.id, company.id))) redirect("/catalogo?erro=dono");
+  if (!(await canUseModule(user.id, company.id, "catalogo"))) redirect("/catalogo?erro=dono");
 
   const id = parseInteger(formData.get("id"));
   const delta = parseInteger(formData.get("delta"));

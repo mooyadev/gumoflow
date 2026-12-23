@@ -2,7 +2,8 @@ import ClientDocumentField from "./client-document-field";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
-import { getCompanyRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import { all, getDB } from "@/lib/db";
 import { countInactiveClients } from "@/lib/inactive-clients";
 import { createClient, setClientActive, updateClient } from "./actions";
@@ -53,8 +54,8 @@ export default async function ClientsPage({ searchParams }) {
   const ok = MESSAGES[params?.ok];
   const error = ERRORS[params?.erro];
 
-  const [role, stalled, allClients] = await Promise.all([
-    getCompanyRole(user, company.id),
+  const [access, stalled, allClients] = await Promise.all([
+    getCompanyAccess(user, company.id),
     countInactiveClients(await getDB(), { companyId: company.id }),
     all(
       `SELECT c.*, COUNT(o.id) AS orders,
@@ -68,7 +69,8 @@ export default async function ClientsPage({ searchParams }) {
       [company.id],
     ),
   ]);
-  const canManage = role === "dono";
+  const canPrice = can(access, "catalogo");
+  const canManage = can(access, "configuracoes");
 
   const totalCount = allClients.length;
   const activeCount = allClients.filter((c) => c.active === 1).length;
@@ -273,7 +275,7 @@ export default async function ClientsPage({ searchParams }) {
                 <span>Inscrição estadual</span>
                 <input name="inscricao_estadual" maxLength={30} placeholder="Isento ou número" />
               </label>
-              {canManage && (
+              {canPrice && (
                 <label className="field">
                   <span>Desconto padrão (%)</span>
                   <input name="default_discount_pct" inputMode="decimal" placeholder="0" />
@@ -407,7 +409,7 @@ export default async function ClientsPage({ searchParams }) {
                             defaultValue={client.inscricao_estadual ?? ""}
                           />
                         </label>
-                        {canManage && (
+                        {canPrice && (
                           <label className="field">
                             <span>Desconto padrão (%)</span>
                             <input

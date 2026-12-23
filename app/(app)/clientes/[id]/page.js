@@ -7,7 +7,8 @@ import { brl, formatDate, orderNumber } from "@/lib/format";
 import { contactedLabel, loadLastValidOrder } from "@/lib/inactive-clients";
 import { repeatErrorMessage } from "@/lib/order-repeat";
 import { listClientPriceRules, resolveUnitPrice } from "@/lib/pricing";
-import { getCompanyRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import RepeatButton from "../../pedidos/repeat-button";
 import ConfirmButton from "../../usuarios/confirm-button";
 import ClientDocumentField from "../client-document-field";
@@ -24,7 +25,7 @@ const MESSAGES = {
 
 const ERRORS = {
   desconto: "Desconto padrão inválido. Use um valor de 0 a 100%.",
-  "dono-preco": "Só o dono da empresa pode mudar preços.",
+  "dono-preco": "Seu usuário não pode mudar preços. Peça ao dono para liberar em Equipe.",
   "regra-cliente": "Cliente não encontrado.",
   "regra-produto": "Escolha um produto do catálogo.",
   "regra-modo": "Escolha preço fixo ou desconto.",
@@ -44,8 +45,8 @@ export default async function ClientPage({ params, searchParams }) {
 
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  const role = await getCompanyRole(user, company.id);
-  const canManage = role === "dono";
+  const access = await getCompanyAccess(user, company.id);
+  const canPrice = can(access, "catalogo");
 
   const client = await get("SELECT * FROM clients WHERE id = ? AND company_id = ?", [clientId, company.id]);
   if (!client) notFound();
@@ -54,7 +55,7 @@ export default async function ClientPage({ params, searchParams }) {
   const [rules, lastOrder, products] = await Promise.all([
     listClientPriceRules(db, company.id, clientId),
     loadLastValidOrder(db, { companyId: company.id, clientId }),
-    canManage
+    canPrice
       ? all(
           `SELECT p.id, p.name, p.code, p.sku, p.unit, p.price_cents,
                   EXISTS (SELECT 1 FROM cliente_produto_precos r
@@ -130,7 +131,7 @@ export default async function ClientPage({ params, searchParams }) {
           </p>
         </div>
 
-        {canManage && (
+        {canPrice && (
           <PriceRuleForm
             // Recria o formulário (limpa busca e valor) sempre que a tabela muda.
             key={rules.map((rule) => `${rule.id}:${rule.updated_at}`).join("|") || "vazio"}
@@ -154,7 +155,7 @@ export default async function ClientPage({ params, searchParams }) {
                   <th scope="col" className="right">Catálogo</th>
                   <th scope="col">Regra</th>
                   <th scope="col" className="right">Preço final</th>
-                  {canManage && <th scope="col"><span className="muted">Ações</span></th>}
+                  {canPrice && <th scope="col"><span className="muted">Ações</span></th>}
                 </tr>
               </thead>
               <tbody>
@@ -183,7 +184,7 @@ export default async function ClientPage({ params, searchParams }) {
                       <td className="right mono">
                         <strong>{brl(resolved.priceCents)}</strong>
                       </td>
-                      {canManage && (
+                      {canPrice && (
                         <td className="right">
                           <ConfirmButton
                             action={removeClientPrice}
@@ -225,7 +226,7 @@ export default async function ClientPage({ params, searchParams }) {
             <span>Endereço</span>
             <input name="address" defaultValue={client.address ?? ""} />
           </label>
-          {canManage && (
+          {canPrice && (
             <label className="field">
               <span>Desconto padrão (%)</span>
               <input

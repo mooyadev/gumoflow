@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
+  applyCompanyThemePreview,
   normalizeThemeAccent,
   normalizeThemeMode,
   THEME_ACCENTS,
@@ -14,11 +15,9 @@ import { saveCompanyTheme } from "./actions";
 const MODE_LOOKUP = Object.fromEntries(THEME_MODES.map((m) => [m.id, m]));
 const ACCENT_LOOKUP = Object.fromEntries(THEME_ACCENTS.map((a) => [a.id, a]));
 
-function applyLiveDomTheme(mode, accent) {
+function previewTheme({ mode, accent, userPref }) {
   const root = document.getElementById("gf-app-root");
-  if (!root) return;
-  root.setAttribute("data-theme", mode);
-  root.setAttribute("data-accent", accent);
+  applyCompanyThemePreview(root, { mode, accent, userPref });
 }
 
 function SaveThemeButton({ disabled }) {
@@ -34,11 +33,9 @@ export default function ThemeForm({
   id,
   initialMode = "light",
   initialAccent = "blue",
-  personalMode = "",
+  userPref = "",
 }) {
   const savedMode = normalizeThemeMode(initialMode);
-  // Ao sair sem salvar, volta ao modo que o login realmente usa (pessoal ou da empresa).
-  const restoreMode = personalMode === "light" || personalMode === "dark" ? personalMode : savedMode;
   const savedAccent = normalizeThemeAccent(initialAccent);
 
   const [mode, setMode] = useState(savedMode);
@@ -49,17 +46,17 @@ export default function ThemeForm({
 
   // Aplica preview instantâneo no DOM conforme o dono clica nos presets, modo ou cor.
   useEffect(() => {
-    applyLiveDomTheme(mode, accent);
-  }, [mode, accent]);
+    previewTheme({ mode, accent, userPref });
+  }, [mode, accent, userPref]);
 
   // Se o dono sair da tela sem salvar, restaura o tema persistido no banco.
   useEffect(() => {
     return () => {
       if (!submittingRef.current) {
-        applyLiveDomTheme(restoreMode, savedAccent);
+        previewTheme({ mode: savedMode, accent: savedAccent, userPref });
       }
     };
-  }, [restoreMode, savedAccent]);
+  }, [savedMode, savedAccent, userPref]);
 
   function pickPreset(preset) {
     setMode(preset.mode);
@@ -69,7 +66,6 @@ export default function ThemeForm({
   function restoreSaved() {
     setMode(savedMode);
     setAccent(savedAccent);
-    applyLiveDomTheme(savedMode, savedAccent);
   }
 
   return (
@@ -247,7 +243,9 @@ export default function ThemeForm({
               Restaurar tema atual
             </button>
             <span className="gf-theme-live-note">
-              Pré-visualização ativa — clique em “Salvar tema” para aplicar a toda a empresa.
+              {userPref
+                ? "Você usa uma aparência pessoal: aqui muda só a cor. O modo vale para quem segue o padrão da empresa. Clique em “Salvar tema” para aplicar."
+                : "Pré-visualização ativa — clique em “Salvar tema” para aplicar a toda a empresa."}
             </span>
           </>
         )}

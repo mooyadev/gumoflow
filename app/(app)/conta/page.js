@@ -5,7 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { getActiveCompany, listArchivedCompanies, listCompanies } from "@/lib/company";
 import { get } from "@/lib/db";
 import { maskNtfyTopic } from "@/lib/ntfy";
-import { getCompanyRole } from "@/lib/roles";
+import { can, profileLabel } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import { normalizeUserThemePref, USER_THEME_PREFS } from "@/lib/themes";
 import {
   addCompany,
@@ -52,8 +53,8 @@ export default async function AccountPage({ searchParams }) {
   const user = await requireUser();
   const companies = await listCompanies(user.id);
   const active = await getActiveCompany(user.id);
-  const role = active ? await getCompanyRole(user, active.id) : null;
-  const canManage = role === "dono";
+  const access = active ? await getCompanyAccess(user, active.id) : null;
+  const canManage = can(access, "configuracoes");
   const archived = await listArchivedCompanies(user.id);
   const pixConfig =
     active && canManage
@@ -79,7 +80,7 @@ export default async function AccountPage({ searchParams }) {
   const ok = OKS[params?.ok];
   const section = resolveAccountSection(params?.secao, canManage);
   const activeName = companyLabel(active?.name);
-  const roleLabel = active ? (canManage ? "Dono" : "Vendedor") : "";
+  const roleLabel = active ? profileLabel(access?.role) : "";
 
   return (
     <>
@@ -133,8 +134,8 @@ export default async function AccountPage({ searchParams }) {
       <>
       {!canManage && (
         <p className="muted small">
-          Você entra nesta empresa como vendedor. Monta orçamento, muda etapa e cadastra cliente.
-          Preço, catálogo, empresa e backup ficam com o dono.
+          Os dados da empresa, Pix, tema e backup ficam com o dono. Para mudar o que você acessa,
+          fale com quem cuida da equipe.
         </p>
       )}
 
@@ -268,7 +269,7 @@ export default async function AccountPage({ searchParams }) {
             id={active.id}
             initialMode={active.themeMode}
             initialAccent={active.themeAccent}
-            personalMode={normalizeUserThemePref(user.themePref)}
+            userPref={normalizeUserThemePref(user.themePref)}
           />
         </section>
       )}
@@ -366,7 +367,7 @@ export default async function AccountPage({ searchParams }) {
           </div>
           {active && (
             <div>
-              <dt>Papel em {activeName}</dt>
+              <dt>Perfil em {activeName}</dt>
               <dd>{roleLabel}</dd>
             </div>
           )}

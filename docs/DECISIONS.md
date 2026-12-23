@@ -234,3 +234,19 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
   - (4) **A prévia do orçamento não leva cliente, valor nem itens**, porque aparece na conversa sem abrir o link. As URLs usam a origem oficial, nunca o `Host` da requisição.
   - (5) **Desfazer pagamento** devolve a parcela a pendente ou atrasada pelo vencimento. Em pedido cancelado ela é removida, como as demais em aberto.
 - **Consequências:** Quem foi removido e precisa voltar depende do suporte, porque o convite do lojista não vincula contas existentes (F-P0-3). O WhatsApp guarda a prévia por um tempo, então uma logo nova pode demorar a aparecer. Os textos legais têm trechos a preencher e não valem como versão final.
+
+---
+
+## ADR-028 — Vários donos e permissões por módulo
+
+- **Contexto:** Só havia dono e vendedor. Sócio não era gerenciável pela loja, quem saía só voltava pelo suporte e a Gumô IA recebia o faturamento de qualquer login.
+- **Decisão:**
+  - (1) **Três perfis em `company_users.role`** (`dono`, `vendedor`, `personalizado`), com a lista de módulos em `permissions` (JSON) só no personalizado. As regras ficam em `lib/permissions.js`, sem banco, e **o padrão é negar**. A migração v16 só acrescenta colunas: ninguém muda de papel.
+  - (2) **Módulos:** Financeiro (baixas e comissão), Relatórios (faturamento), Catálogo (produtos, custo, preço, desconto e estoque) e Equipe. Configurações da empresa, Pix, tema, backup e ativação de clientes seguem só com o dono.
+  - (3) **`companies.user_id` é o titular e é sempre um dono ativo.** Só ele muda o próprio acesso; ao sair, a titularidade passa a um sócio na mesma transação. Arquivar a empresa continua só com ele.
+  - (4) **Último dono:** convite pendente ou acesso desativado não conta como dono ativo. A conferência também está na escrita, para dois donos saindo ao mesmo tempo.
+  - (5) **Quem só gerencia equipe** não cria dono, não concede módulo que não tem, não mexe em quem tem mais acesso nem em si mesmo.
+  - (6) **Desativar é por empresa** (`company_users.active`), nunca `users.active`, que é do login inteiro. Substitui o item 3 do ADR-027. Convidar de novo não reativa: a F-P0-3 continua valendo.
+  - (7) **Gumô IA:** sem Relatórios nem Financeiro, as consultas de total não rodam. Uma instrução ao modelo sozinha não bastaria.
+  - (8) **Rotas devolvem 403; páginas redirecionam e Server Actions recusam** sem executar. O `forbidden()` do Next ainda é experimental.
+- **Consequências:** Quem foi removido antes desta versão teve o vínculo apagado e ainda depende do suporte. O vendedor continua vendo o valor de cada pedido e o CSV de `/pedidos/exportar`, porque trabalha com eles, e portanto consegue somá-los por conta própria.

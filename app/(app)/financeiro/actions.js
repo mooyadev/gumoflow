@@ -7,13 +7,13 @@ import { requireCompany } from "@/lib/company";
 import { getDB } from "@/lib/db";
 import { normalizeReceivableFilter } from "@/lib/payment-terms";
 import { markInstallmentPaid, undoInstallmentPayment } from "@/lib/receivables";
-import { canManageCompany } from "@/lib/roles";
+import { canUseModule } from "@/lib/roles";
 
-// "Marcar como pago" em 1 clique (Financeiro e tela do pedido). Só o dono mexe no caixa.
+// "Marcar como pago" em 1 clique (Financeiro e tela do pedido). Exige o módulo Financeiro.
 export async function markPaid(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  if (!(await canManageCompany(user.id, company.id))) redirect("/pedidos");
+  if (!(await canUseModule(user.id, company.id, "financeiro"))) redirect("/pedidos");
 
   const result = await markInstallmentPaid(await getDB(), {
     companyId: company.id,
@@ -22,11 +22,11 @@ export async function markPaid(formData) {
   backToOrigin(formData, result.ok ? { order: "parcela-paga", list: "pago" } : { order: "parcela-erro", list: "erro" });
 }
 
-// Desfaz um pagamento marcado por engano. Só o dono.
+// Desfaz um pagamento marcado por engano. Exige o módulo Financeiro.
 export async function undoPaid(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  if (!(await canManageCompany(user.id, company.id))) redirect("/pedidos");
+  if (!(await canUseModule(user.id, company.id, "financeiro"))) redirect("/pedidos");
 
   const result = await undoInstallmentPayment(await getDB(), {
     companyId: company.id,

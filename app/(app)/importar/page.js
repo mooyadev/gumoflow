@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
-import { getCompanyRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import { IMPORT_FIELDS } from "@/lib/csv";
 import ImportForm from "./import-form";
 
@@ -11,11 +12,11 @@ export const metadata = { title: "Importar planilha — Gumô Flow" };
 export default async function ImportPage({ searchParams }) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  const role = await getCompanyRole(user, company.id);
+  const access = await getCompanyAccess(user, company.id);
 
   const params = await searchParams;
   const tipo = params?.tipo === "produtos" ? "produtos" : "clientes";
-  if (tipo === "produtos" && role !== "dono") redirect("/catalogo");
+  if (tipo === "produtos" && !can(access, "catalogo")) redirect("/catalogo");
 
   const fields = IMPORT_FIELDS[tipo];
 
@@ -39,7 +40,7 @@ export default async function ImportPage({ searchParams }) {
         <Link href="/importar?tipo=clientes" className={tipo === "clientes" ? "chip active" : "chip"}>
           Clientes
         </Link>
-        {role === "dono" && (
+        {can(access, "catalogo") && (
           <Link href="/importar?tipo=produtos" className={tipo === "produtos" ? "chip active" : "chip"}>
             Catálogo
           </Link>

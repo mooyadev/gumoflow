@@ -121,6 +121,17 @@ function PdfIcon() {
 
 const SEARCH_DEBOUNCE_MS = 350;
 
+// Sem permissão de faturamento o servidor não manda os valores: o card mostra a contagem.
+function KpiValue({ cents, count }) {
+  if (cents === undefined) return <span>{count}</span>;
+  return (
+    <>
+      <span className="gf-kpi-currency">R$</span>
+      <span>{formatBRLParts(cents)}</span>
+    </>
+  );
+}
+
 export function OrdersClient({
   orders,
   statusList,
@@ -197,8 +208,7 @@ export function OrdersClient({
             </span>
           </div>
           <div className="gf-kpi-value">
-            <span className="gf-kpi-currency">R$</span>
-            <span>{formatBRLParts(kpis.orcCents)}</span>
+            <KpiValue cents={kpis.orcCents} count={kpis.orcCount} />
           </div>
           <div className="gf-kpi-meta">
             {kpis.orcCount === 1 ? "1 aguardando aprovação" : `${kpis.orcCount} aguardando aprovação`}
@@ -215,8 +225,7 @@ export function OrdersClient({
             </span>
           </div>
           <div className="gf-kpi-value">
-            <span className="gf-kpi-currency">R$</span>
-            <span>{formatBRLParts(kpis.aprCents)}</span>
+            <KpiValue cents={kpis.aprCents} count={kpis.aprCount} />
           </div>
           <div className="gf-kpi-meta">
             {kpis.aprCount === 1 ? "1 confirmado" : `${kpis.aprCount} confirmados`}
@@ -234,8 +243,7 @@ export function OrdersClient({
             </span>
           </div>
           <div className="gf-kpi-value">
-            <span className="gf-kpi-currency">R$</span>
-            <span>{formatBRLParts(kpis.totCents)}</span>
+            <KpiValue cents={kpis.totCents} count={kpis.totCount} />
           </div>
           <div className="gf-kpi-meta">
             {kpis.totCount === 1 ? "1 pedido ativo" : `${kpis.totCount} pedidos ativos`}

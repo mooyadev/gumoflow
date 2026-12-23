@@ -198,6 +198,7 @@ export default function NewOrderForm({
   order = null,
   showMargin = false,
   canEditPrice = false,
+  canSetCommission = false,
   defaultSeller = "",
 }) {
   const router = useRouter();
@@ -356,7 +357,7 @@ export default function NewOrderForm({
       setError("Confira os valores de frete e serviços (use números, ex.: 45,00).");
       return;
     }
-    if (canEditPrice && comissaoInvalid) {
+    if (canSetCommission && comissaoInvalid) {
       setError("A comissão deve ficar entre 0% e 100%.");
       return;
     }
@@ -371,7 +372,7 @@ export default function NewOrderForm({
           paymentTerms,
           vendedorNome,
           // Comissão é definida pelo dono; para os demais o servidor mantém a gravada.
-          ...(canEditPrice ? { comissaoPct } : {}),
+          ...(canSetCommission ? { comissaoPct } : {}),
         },
         items: items.map((item) => ({
           productId: item.id,
@@ -649,7 +650,7 @@ export default function NewOrderForm({
               placeholder="Quem fez a venda"
             />
           </label>
-          {canEditPrice && (
+          {canSetCommission && (
             <label className="field">
               <span>Comissão (%)</span>
               <input

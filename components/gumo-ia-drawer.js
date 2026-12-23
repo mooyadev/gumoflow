@@ -9,6 +9,7 @@ import { CheckIcon, CloseIcon } from "@/components/icons";
 const QUICK_CHIPS = [
   {
     label: "Resumo de vendas do mês",
+    needsRevenue: true,
     prompt:
       "Faça um resumo objetivo das vendas deste mês e dos últimos 30 dias da minha empresa, destacando faturamento, ticket médio, conversão e principais clientes/produtos.",
   },
@@ -214,7 +215,7 @@ export function MarkdownContent({ text }) {
   );
 }
 
-export function GumoIADrawer({ companyName = "Minha empresa" }) {
+export function GumoIADrawer({ companyName = "Minha empresa", showRevenue = false }) {
   const pathname = usePathname() || "/pedidos";
   const [open, setOpen] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
@@ -493,7 +494,7 @@ export function GumoIADrawer({ companyName = "Minha empresa" }) {
               <div>
                 <div className="gf-ia-chips-label">Atalhos rápidos</div>
                 <div className="gf-ia-chips">
-                  {QUICK_CHIPS.map((chip) => (
+                  {QUICK_CHIPS.filter((chip) => showRevenue || !chip.needsRevenue).map((chip) => (
                     <button
                       key={chip.label}
                       type="button"

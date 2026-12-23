@@ -16,14 +16,15 @@ import {
   updateOrderCore,
 } from "@/lib/order-workflow";
 import { loadClientPricing } from "@/lib/pricing";
-import { canManageCompany } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import { regenerateShareToken, revokeShareToken } from "@/lib/share-link";
 
-// Comissão é definida só pelo dono: para os demais, o campo enviado é ignorado
+// Comissão exige o módulo Financeiro: para os demais, o campo enviado é ignorado
 // (na criação fica 0; na edição, mantém a comissão gravada).
-function extrasFor(input, canManage) {
+function extrasFor(input, access) {
   const extras = input?.extras ? { ...input.extras } : undefined;
-  if (extras && !canManage) delete extras.comissaoPct;
+  if (extras && !can(access, "financeiro")) delete extras.comissaoPct;
   return extras;
 }
 
@@ -32,8 +33,9 @@ export async function createOrder(input) {
   const company = await requireCompany(user.id);
   const db = await getDB();
 
-  // Só quem pode mexer em preço (dono) edita o preço de uma linha; o servidor decide.
-  const canOverridePrice = await canManageCompany(user.id, company.id);
+  // Só quem pode mexer em preço edita o preço de uma linha; o servidor decide.
+  const access = await getCompanyAccess(user, company.id);
+  const canOverridePrice = can(access, "catalogo");
 
   const result = await createOrderCore(db, {
     companyId: company.id,
@@ -41,7 +43,7 @@ export async function createOrder(input) {
     clientId: input?.clientId,
     items: input?.items,
     canOverridePrice,
-    extras: extrasFor(input, canOverridePrice),
+    extras: extrasFor(input, access),
   });
   if (result.ok) revalidatePath("/pedidos");
   return result;
@@ -54,7 +56,8 @@ export async function updateOrder(orderId, input) {
   const company = await requireCompany(user.id);
   const db = await getDB();
 
-  const canOverridePrice = await canManageCompany(user.id, company.id);
+  const access = await getCompanyAccess(user, company.id);
+  const canOverridePrice = can(access, "catalogo");
 
   const result = await updateOrderCore(db, {
     companyId: company.id,
@@ -62,7 +65,7 @@ export async function updateOrder(orderId, input) {
     clientId: input?.clientId,
     items: input?.items,
     canOverridePrice,
-    extras: extrasFor(input, canOverridePrice),
+    extras: extrasFor(input, access),
   });
   if (result.ok) {
     revalidatePath("/pedidos");

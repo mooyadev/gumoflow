@@ -1,9 +1,9 @@
-import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all } from "@/lib/db";
 import { backupFileName, buildBackupCsv } from "@/lib/backup";
-import { canManageCompany } from "@/lib/roles";
+import { denyUnless } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 
 export const runtime = "nodejs";
 
@@ -11,7 +11,8 @@ export const runtime = "nodejs";
 export async function GET() {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  if (!(await canManageCompany(user.id, company.id))) redirect("/conta?erro=dono");
+  const denied = denyUnless(await getCompanyAccess(user, company.id), "configuracoes");
+  if (denied) return denied;
 
   const clients = await all(
     "SELECT name, phone, document, address, active, created_at FROM clients WHERE company_id = ? ORDER BY name",

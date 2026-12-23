@@ -6,7 +6,8 @@ import { all, get, getDB } from "@/lib/db";
 import { loadProductTiers } from "@/lib/pricing";
 import { orderNumber } from "@/lib/format";
 import { quoteValidUntil } from "@/lib/order-commercial";
-import { getCompanyRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import NewOrderForm from "../../novo/new-order-form";
 
 export const metadata = { title: "Editar pedido — Gumô Flow" };
@@ -18,10 +19,11 @@ export default async function EditOrderPage({ params }) {
 
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  const role = await getCompanyRole(user, company.id);
-  const isOwner = role === "dono";
-  const costColumn = isOwner ? ", p.cost_cents" : "";
-  const itemCostColumn = isOwner ? ", COALESCE(p.cost_cents, 0) AS cost_cents" : "";
+  const access = await getCompanyAccess(user, company.id);
+  const canPrice = can(access, "catalogo");
+  const canSetCommission = can(access, "financeiro");
+  const costColumn = canPrice ? ", p.cost_cents" : "";
+  const itemCostColumn = canPrice ? ", COALESCE(p.cost_cents, 0) AS cost_cents" : "";
 
   const order = await get(
     `SELECT id, number, client_id, status, created_at, valid_until, frete_cents, servicos_cents, observacoes,
@@ -95,10 +97,11 @@ export default async function EditOrderPage({ params }) {
           observacoes: order.observacoes ?? "",
           paymentTerms: order.payment_terms || "",
           vendedorNome: order.vendedor_nome ?? "",
-          comissaoPct: Number(order.comissao_pct) || 0,
+          comissaoPct: canSetCommission ? Number(order.comissao_pct) || 0 : 0,
         }}
-        showMargin={isOwner}
-        canEditPrice={isOwner}
+        showMargin={canPrice}
+        canEditPrice={canPrice}
+        canSetCommission={canSetCommission}
       />
     </>
   );

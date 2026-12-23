@@ -12,7 +12,8 @@ import {
   RECEIVABLE_FILTERS,
 } from "@/lib/payment-terms";
 import { listReceivables } from "@/lib/receivables";
-import { getCompanyRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import ConfirmButton from "../usuarios/confirm-button";
 import { markPaid, undoPaid } from "./actions";
 
@@ -35,8 +36,8 @@ const EMPTY = {
 export default async function FinancePage({ searchParams }) {
   const user = await requireUser();
   const [company, params] = await Promise.all([requireCompany(user.id), searchParams]);
-  const role = await getCompanyRole(user, company.id);
-  if (role !== "dono") redirect("/pedidos");
+  const access = await getCompanyAccess(user, company.id);
+  if (!can(access, "financeiro")) redirect("/pedidos");
 
   const filter = normalizeReceivableFilter(params?.filtro);
   const today = todayInSaoPaulo();

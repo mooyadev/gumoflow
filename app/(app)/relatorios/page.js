@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
-import { getCompanyRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import { all, getDB } from "@/lib/db";
 import { commissionByVendor } from "@/lib/receivables";
 import { brl } from "@/lib/format";
@@ -29,8 +30,8 @@ function formatBRLParts(cents) {
 export default async function ReportsPage({ searchParams }) {
   const user = await requireUser();
   const [company, params] = await Promise.all([requireCompany(user.id), searchParams]);
-  const role = await getCompanyRole(user, company.id);
-  if (role !== "dono") redirect("/pedidos");
+  const access = await getCompanyAccess(user, company.id);
+  if (!can(access, "relatorios")) redirect("/pedidos");
 
   const chosen = Number(params?.dias);
   const activePeriod = PERIODS.find((period) => period.dias === chosen) ?? PERIODS[0];

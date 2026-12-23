@@ -1,9 +1,9 @@
-import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all } from "@/lib/db";
 import { buildReportCsv, reportCsvFileName } from "@/lib/report-csv";
-import { getCompanyRole } from "@/lib/roles";
+import { denyUnless } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 
 export const runtime = "nodejs";
 
@@ -19,8 +19,8 @@ const SOLD = "('aprovado', 'separacao', 'enviado', 'entregue')";
 export async function GET(request) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  const role = await getCompanyRole(user, company.id);
-  if (role !== "dono") redirect("/pedidos");
+  const denied = denyUnless(await getCompanyAccess(user, company.id), "relatorios");
+  if (denied) return denied;
 
   const { searchParams } = new URL(request.url);
   const rawDays = searchParams.get("dias");

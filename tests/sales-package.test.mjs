@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { ensureSchema } from "../lib/db.js";
 import { listReceivables, markInstallmentPaid, undoInstallmentPayment } from "../lib/receivables.js";
-import { listTeam, removeTeamMember } from "../lib/team.js";
+import { listTeam } from "../lib/team.js";
 import { loadPublicOrderLogo } from "../lib/share-link.js";
 import { buildOrderPreview, buildStorePreview } from "../lib/share-preview.js";
 import { resolveCommercialContact } from "../lib/commercial-contact.js";
@@ -147,10 +147,10 @@ test("desfazer pagamento de pedido cancelado: a parcela some, como as demais em 
   assert.equal(installment(db, parcelaId), undefined);
 });
 
-test("desfazer pagamento: a ação confere se é o dono e as duas telas oferecem o botão", () => {
+test("desfazer pagamento: a ação confere o módulo Financeiro e as duas telas oferecem o botão", () => {
   const actions = read("app/(app)/financeiro/actions.js");
   const undo = actions.slice(actions.indexOf("export async function undoPaid"));
-  assert.match(undo, /canManageCompany\(user\.id, company\.id\)/);
+  assert.match(undo, /canUseModule\(user\.id, company\.id, "financeiro"\)/);
   for (const page of ["app/(app)/financeiro/page.js", "app/(app)/pedidos/[id]/page.js"]) {
     assert.match(read(page), /action=\{undoPaid\}/, page);
   }
@@ -175,9 +175,6 @@ async function teamDb() {
   return { db, owner, seller, pending, partner, otherOwner, companyId, otherCompanyId };
 }
 
-const isMember = (db, companyId, userId) =>
-  Boolean(one(db, "SELECT 1 AS x FROM company_users WHERE company_id = ? AND user_id = ?", companyId, userId));
-
 test("equipe: lista só as pessoas da empresa, dono primeiro, com convite pendente sinalizado", async () => {
   const t = await teamDb();
   const team = await listTeam(t.db, t.companyId);
@@ -193,40 +190,7 @@ test("equipe: lista só as pessoas da empresa, dono primeiro, com convite penden
   assert.ok(team.every((person) => !("password_hash" in person)));
 });
 
-test("equipe: remover vendedor tira só o acesso a esta empresa e mantém o login", async () => {
-  const t = await teamDb();
-  assert.deepEqual(await removeTeamMember(t.db, { companyId: t.companyId, actorId: t.owner, userId: t.seller }), { ok: true });
-  assert.equal(isMember(t.db, t.companyId, t.seller), false);
-  assert.equal(isMember(t.db, t.otherCompanyId, t.seller), true);
-  assert.ok(one(t.db, "SELECT id FROM users WHERE id = ?", t.seller));
-});
-
-test("equipe: dono da empresa e sócio não podem ser removidos", async () => {
-  const t = await teamDb();
-  for (const userId of [t.owner, t.partner]) {
-    assert.equal((await removeTeamMember(t.db, { companyId: t.companyId, actorId: t.owner, userId })).reason, "dono");
-  }
-  assert.equal(isMember(t.db, t.companyId, t.partner), true);
-});
-
-test("equipe: vendedor e dono de outra loja não removem ninguém", async () => {
-  const t = await teamDb();
-  for (const actorId of [t.seller, t.otherOwner, 0, null]) {
-    const result = await removeTeamMember(t.db, { companyId: t.companyId, actorId, userId: t.pending });
-    assert.equal(result.reason, "forbidden");
-  }
-  assert.equal(isMember(t.db, t.companyId, t.pending), true);
-  const outsider = await removeTeamMember(t.db, { companyId: t.companyId, actorId: t.owner, userId: t.otherOwner });
-  assert.equal(outsider.reason, "not_found");
-});
-
-test("equipe: tela só para o dono da loja e link no menu", () => {
-  const page = read("app/(app)/equipe/page.js");
-  assert.match(page, /getCompanyRole\(user, company\.id\)/);
-  assert.match(page, /role !== "dono"\) redirect\("\/pedidos"\)/);
-  assert.doesNotMatch(page, /FROM users/);
-  assert.match(read("app/(app)/sidebar-nav.js"), /href="\/equipe"/);
-});
+// Edição, desativação e trava do último dono: tests/team-permissions.test.mjs.
 
 // ---------------------------------------------------------------------------
 // Prévia do link (Open Graph)

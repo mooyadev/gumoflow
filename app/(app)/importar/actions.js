@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all, getDB } from "@/lib/db";
-import { canManageCompany } from "@/lib/roles";
+import { canUseModule } from "@/lib/roles";
 
 const LIMIT = 500;
 const text = (value) => String(value ?? "").trim();
@@ -93,8 +93,8 @@ export async function importClients(input) {
 export async function importProducts(input) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  if (!(await canManageCompany(user.id, company.id))) {
-    return { ok: false, error: "Só o dono da empresa pode importar o catálogo." };
+  if (!(await canUseModule(user.id, company.id, "catalogo"))) {
+    return { ok: false, error: "Seu usuário não pode importar o catálogo." };
   }
 
   const rows = withoutHeader(rowsOf(input), "código");
