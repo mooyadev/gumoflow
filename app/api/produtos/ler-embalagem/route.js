@@ -18,5 +18,8 @@ export async function POST(request) {
     env: null,
     modelEnv: input.env,
   });
-  return aiResponse(result, result.ok ? { suggestions: result.suggestions } : {});
+  return aiResponse(result, result.ok ? { suggestions: result.suggestions } : {}, {
+    request,
+    route: "/api/produtos/ler-embalagem",
+  });
 }

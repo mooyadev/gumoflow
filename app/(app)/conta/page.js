@@ -18,6 +18,7 @@ import {
   setActiveCompany,
 } from "./actions";
 import CompanyForm from "./company-form";
+import BackupRestore from "./backup-restore";
 import PixForm from "./pix-form";
 import RecoveryForm from "./recovery-form";
 import ThemeForm from "./theme-form";
@@ -337,15 +338,22 @@ export default async function AccountPage({ searchParams }) {
       )}
 
       {active && canManage && (
-        <section className="card">
+        <section className="card" id="backup">
           <h2>Backup dos dados</h2>
           <p className="muted small">
-            Baixe uma planilha com os clientes, o catálogo e os pedidos da empresa em uso. Abra no
-            Excel, no Google Planilhas ou guarde o arquivo como cópia de segurança.
+            O backup completo guarda produtos, preços de atacado, clientes, pedidos, parcelas e
+            configurações, e pode ser restaurado aqui. As fotos dos produtos não entram no arquivo.
+            Ele tem dados de clientes: guarde em lugar seguro.
           </p>
-          <a href="/conta/backup" className="btn btn-primary" download>
-            Baixar planilha (.csv)
-          </a>
+          <div className="actions gf-backup-actions">
+            <a href="/conta/backup/completo" className="btn btn-primary" download>
+              Baixar backup completo (.json)
+            </a>
+            <a href="/conta/backup" className="btn" download>
+              Baixar planilha (.csv)
+            </a>
+          </div>
+          <BackupRestore key={`backup-${active.id}`} companyId={active.id} companyName={activeName} />
         </section>
       )}
       </>

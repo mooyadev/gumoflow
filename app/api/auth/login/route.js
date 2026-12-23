@@ -8,6 +8,7 @@ import {
   SESSION_COOKIE,
 } from "@/lib/auth-session-core";
 import { getDB } from "@/lib/db";
+import { reportServerError } from "@/lib/report-error";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,8 @@ export async function POST(request) {
     }
 
     return response;
-  } catch {
+  } catch (error) {
+    reportServerError(error, { route: "/api/auth/login", method: "POST", headers: request.headers });
     return NextResponse.json(
       { error: "Não foi possível processar o login agora. Tente novamente." },
       { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } },

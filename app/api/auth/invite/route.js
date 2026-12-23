@@ -4,6 +4,7 @@ import { handleAuthInvite } from "@/lib/auth-email";
 import { getRequestOrigin } from "@/lib/auth-session-core";
 import { getActiveCompany } from "@/lib/company";
 import { getDB } from "@/lib/db";
+import { reportServerError } from "@/lib/report-error";
 import { can } from "@/lib/permissions";
 import { getCompanyAccess } from "@/lib/roles";
 
@@ -61,7 +62,8 @@ export async function POST(request) {
       status: result.status,
       headers: { "Cache-Control": "no-store, max-age=0" },
     });
-  } catch {
+  } catch (error) {
+    reportServerError(error, { route: "/api/auth/invite", method: "POST", headers: request.headers });
     return NextResponse.json(
       { error: "Não foi possível enviar o convite agora. Tente novamente." },
       { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } },

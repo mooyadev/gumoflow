@@ -1,3 +1,4 @@
+import { reportServerStatus } from "@/lib/report-error";
 import { getUser } from "@/lib/auth";
 import { getActiveCompany } from "@/lib/company";
 import { getDB } from "@/lib/db";
@@ -115,6 +116,11 @@ export async function POST(request) {
   }
 
   if (result.error) {
+    reportServerStatus(result.statusCode || 502, `Gumô IA: ${result.error}`, {
+      route: "/api/ai/chat",
+      method: "POST",
+      headers: request.headers,
+    });
     return Response.json(
       {
         error: result.error,

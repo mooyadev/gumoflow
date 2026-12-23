@@ -7,6 +7,8 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 ## [Não lançado]
 
 ### Adicionado
+- **Aviso de erro 5xx por e-mail** para quem opera o Flow (`ALERT_EMAIL`, via Resend), sem dados pessoais e no máximo um a cada 15 minutos por rota e erro. Sem configuração, só o log JSON. Ver ADR-030.
+- **Backup completo em JSON e restauração** em Conta > Empresa, só para donos: prévia, confirmação e aplicação em uma única transação, apenas na empresa de origem. Ver ADR-029.
 - **Página de venda em `/`**, com botão de WhatsApp vindo de `COMMERCIAL_WHATSAPP`. Sem número válido, o botão vira "Falar por e-mail". Quem está logado ou abre o app instalado vai direto ao painel.
 - **Tela "Equipe"** (`/equipe`): convidar pessoas, ver convites pendentes e desativar o acesso à empresa. O login e os pedidos da pessoa continuam.
 - **Vários donos e permissões por módulo:** ao convidar ou editar, o dono escolhe Dono / Sócio, Vendedor ou Personalizado e liga Financeiro, Relatórios, Catálogo e Equipe por pessoa. Ver ADR-028.
