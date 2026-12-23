@@ -28,7 +28,7 @@ import ShareActions from "./share-actions";
 import { commissionCents, installmentBucket, paymentTermsSummary } from "@/lib/payment-terms";
 import { loadOrderInstallments } from "@/lib/receivables";
 import { getCompanyRole } from "@/lib/roles";
-import { markPaid } from "../../financeiro/actions";
+import { markPaid, undoPaid } from "../../financeiro/actions";
 import {
   changeStatus,
   convertToOrder,
@@ -475,6 +475,16 @@ export default async function OrderPage({ params, searchParams }) {
                         <span className="badge badge-warn">Vence hoje</span>
                       ) : null}
                     </span>
+                    {isManager && bucket === "pago" && (
+                      <ConfirmButton
+                        action={undoPaid}
+                        message="Desfazer este pagamento? A parcela volta para as contas em aberto."
+                        fields={{ parcelaId: parcela.id, orderId: order.id, returnTo: "pedido" }}
+                        label="Desfazer"
+                        pendingLabel="Desfazendo…"
+                        className="btn btn-sm"
+                      />
+                    )}
                     {isManager && bucket !== "pago" && (
                       <form action={markPaid}>
                         <input type="hidden" name="parcelaId" value={parcela.id} />
@@ -495,6 +505,8 @@ export default async function OrderPage({ params, searchParams }) {
             )
           )}
           {ok === "parcela-paga" && <p className="ok small">Parcela marcada como paga.</p>}
+          {ok === "parcela-desfeita" && <p className="ok small">Pagamento desfeito.</p>}
+          {ok === "parcela-erro" && <p className="alert">A parcela mudou ou não existe mais. Confira a lista.</p>}
 
           <h2 className="mt">Situação</h2>
 

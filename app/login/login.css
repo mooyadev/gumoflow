@@ -465,8 +465,7 @@
     .auth-btn:focus-visible,
     .text-link:focus-visible,
     .eye-toggle:focus-visible,
-    .checkbox-input:focus-visible,
-    .modal-close:focus-visible {
+    .checkbox-input:focus-visible {
       outline: 2px solid var(--brand-primary);
       outline-offset: 2px;
     }
@@ -875,63 +874,6 @@
       user-select: none;
     }
 
-    /* Modal legal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 40;
-      background: rgba(9, 9, 15, 0.48);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 16px;
-    }
-
-    .modal-backdrop.is-open { display: flex; }
-
-    .modal-sheet {
-      width: 100%;
-      max-width: 440px;
-      background: var(--bg-surface);
-      border-radius: var(--radius-lg);
-      padding: 22px;
-      border: 1px solid var(--border-default);
-      box-shadow: 0 24px 60px rgba(9, 9, 15, 0.22);
-    }
-
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-
-    .modal-title {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 700;
-    }
-
-    .modal-close {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      border: 1px solid var(--border-default);
-      background: var(--bg-surface);
-      color: var(--text-secondary);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .modal-.gf-login-root {
-      margin: 0;
-      font-size: 0.9rem;
-      line-height: 1.55;
-      color: var(--text-secondary);
-    }
 
     /* =========================================================================
        LAYOUT DESKTOP (>= 768px) — FULL-BLEED 50/50 SPLIT (ESTILO GUMÔ LANCES)
@@ -1034,10 +976,6 @@
       .stage-meta-tagline {
         display: inline;
         color: rgba(148, 163, 184, 0.65);
-      }
-
-      .modal-backdrop {
-        align-items: center;
       }
     }
 

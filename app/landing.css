@@ -1,0 +1,283 @@
+/* Página de venda (/) e documentos legais (/termos, /privacidade). */
+.gf-land {
+  --accent-brand: #2563eb;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 max(20px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+}
+
+/* App instalado: a página de venda nem chega a aparecer (ver standalone-redirect.js). */
+.gf-land-opening {
+  display: none;
+  min-height: 100dvh;
+  margin: 0;
+  place-content: center;
+  text-align: center;
+  color: var(--muted);
+}
+
+.gf-land-opening a {
+  color: var(--accent);
+  font-weight: 600;
+  padding: 12px;
+}
+
+@media (display-mode: standalone) {
+  .gf-land-opening {
+    display: grid;
+  }
+
+  .gf-land-opening + .gf-land {
+    display: none;
+  }
+}
+
+.gf-land-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: calc(16px + env(safe-area-inset-top)) 0 16px;
+}
+
+.gf-land-top .btn {
+  min-height: 42px;
+}
+
+.gf-land h1 {
+  font-size: clamp(2rem, 5.2vw, 3.25rem);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.gf-land h2 {
+  font-size: clamp(1.4rem, 3vw, 1.85rem);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.gf-land h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.gf-land-hero {
+  display: grid;
+  gap: 40px;
+  padding: 36px 0 56px;
+}
+
+.gf-land-lead {
+  max-width: 34em;
+  margin: 18px 0 26px;
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+
+.gf-land-cta {
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 1.05rem;
+}
+
+.gf-land-note {
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.gf-land-sample {
+  margin: 0;
+}
+
+.gf-land-paper {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  padding: 22px;
+}
+
+.gf-land-paper-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gf-land-paper-head .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gf-land-paper dl {
+  margin: 0;
+}
+
+.gf-land-paper dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 0;
+  font-size: 0.92rem;
+}
+
+.gf-land-paper dd {
+  margin: 0;
+  white-space: nowrap;
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+.gf-land-paper .gf-land-paper-total {
+  margin-top: 4px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.gf-land-sample figcaption {
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.gf-land-block {
+  padding: 44px 0;
+  border-top: 1px solid var(--line);
+}
+
+.gf-land-steps {
+  list-style: none;
+  counter-reset: passo;
+  margin: 26px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 26px;
+}
+
+.gf-land-steps li {
+  counter-increment: passo;
+}
+
+.gf-land-steps li::before {
+  content: counter(passo);
+  display: block;
+  margin-bottom: 8px;
+  font: 600 1.4rem/1 var(--font-mono), ui-monospace, monospace;
+  color: var(--accent);
+}
+
+.gf-land-steps p,
+.gf-land-features p,
+.gf-land-end p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.gf-land-features {
+  display: grid;
+  gap: 24px 36px;
+  margin-top: 26px;
+}
+
+.gf-land-end {
+  margin: 12px 0 40px;
+  padding: 40px 24px;
+  border-radius: 20px;
+  background: #09090f;
+  color: #ffffff;
+  text-align: center;
+}
+
+.gf-land-end p {
+  margin-bottom: 22px;
+  color: #c7cad6;
+}
+
+.gf-land-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.gf-land-foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.gf-land-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.gf-legal-main {
+  max-width: 720px;
+  padding: 28px 0 48px;
+}
+
+.gf-land.gf-legal h1 {
+  font-size: clamp(1.7rem, 4vw, 2.3rem);
+}
+
+.gf-land.gf-legal h2 {
+  margin-top: 30px;
+  font-size: 1.12rem;
+}
+
+.gf-legal-main p {
+  margin: 8px 0 0;
+  color: var(--text-soft);
+}
+
+.gf-legal-main mark {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.gf-legal-draft {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid #f3cf8b;
+  border-radius: 12px;
+  background: var(--warn-soft);
+}
+
+.gf-legal-draft strong {
+  color: var(--warn);
+}
+
+@media (min-width: 720px) {
+  .gf-land-steps,
+  .gf-land-features {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .gf-land-hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    align-items: center;
+    padding: 64px 0 80px;
+  }
+}

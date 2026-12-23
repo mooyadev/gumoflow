@@ -7,6 +7,11 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 ## [Não lançado]
 
 ### Adicionado
+- **Página de venda em `/`**, com botão de WhatsApp vindo de `COMMERCIAL_WHATSAPP`. Sem número válido, o botão vira "Falar por e-mail". Quem está logado ou abre o app instalado vai direto ao painel.
+- **Tela "Equipe"** (`/equipe`, só dono): convidar vendedor, ver convites pendentes e remover o acesso à empresa. O login e os pedidos da pessoa continuam.
+- **Prévia do link no WhatsApp** com nome e logo da loja em `/loja` e `/p`. A do orçamento não cita cliente nem valor.
+- **Desfazer pagamento** no Financeiro e na tela do pedido, só para o dono.
+- **`/termos` e `/privacidade`** em rascunho, com aviso de revisão jurídica pendente e fora de buscadores. Substituem as janelas de uma frase do login.
 - **Convite "Instalar app"** no topo do painel, só no celular e quando o navegador oferece a instalação. Pode ser dispensado (`localStorage`) e não aparece no app instalado. O caminho continua em Minha conta e no menu do avatar; no iPhone, ali fica a dica "Compartilhar > Adicionar à Tela de Início".
 - **Tela "Sem conexão"** ao abrir o painel sem internet, sem guardar nenhuma resposta do servidor no aparelho.
 - **Ícone maskable 192×192.**

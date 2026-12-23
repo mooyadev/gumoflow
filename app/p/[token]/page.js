@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
+import { getRequestOrigin } from "@/lib/auth-session-core";
 import { CLIENT_PAGE_METADATA } from "@/lib/pwa-install";
 import { all, getDB } from "@/lib/db";
 import { formatIsoDateBr, isQuoteExpired, quoteValidUntil } from "@/lib/order-commercial";
@@ -6,19 +8,29 @@ import { brl, formatDateTime, orderNumber } from "@/lib/format";
 import { paymentTermsSummary } from "@/lib/payment-terms";
 import { generatePixQr, normalizePixText, shouldShowPixForOrder } from "@/lib/pix";
 import { findPublicOrder } from "@/lib/share-link";
+import { buildOrderPreview } from "@/lib/share-preview";
 import { STATUS } from "@/lib/status";
 import { normalizeThemeAccent } from "@/lib/themes";
 import { buildQuoteAdjustWhatsAppUrl, buildQuoteApprovedWhatsAppUrl } from "@/lib/whatsapp";
 import { ApproveQuoteForm, CopyPixButton, QuoteViewBeacon } from "./public-actions";
 import "./public.css";
 
+// A mesma consulta serve à prévia do link e à página.
+const loadOrder = cache(async (token) => findPublicOrder(await getDB(), token));
+
 // Link público com token: nunca indexar e nunca vazar a URL (com o token) no Referer.
-export const metadata = {
-  ...CLIENT_PAGE_METADATA,
-  title: "Pedido — Gumô Flow",
-  robots: { index: false, follow: false },
-  referrer: "no-referrer",
-};
+export async function generateMetadata({ params }) {
+  const token = String((await params).token ?? "").trim();
+  const order = await loadOrder(token);
+  return {
+    ...CLIENT_PAGE_METADATA,
+    ...(order
+      ? buildOrderPreview({ order, token: order.share_token, origin: getRequestOrigin(null) })
+      : { title: "Pedido — Gumô Flow" }),
+    robots: { index: false, follow: false },
+    referrer: "no-referrer",
+  };
+}
 
 function bytesToDataUrl(rawLogo, mime) {
   if (!rawLogo) return null;
@@ -40,7 +52,7 @@ export default async function PublicOrderPage({ params }) {
   if (!cleanToken) notFound();
 
   // Token revogado ou empresa arquivada: a página some (404).
-  const order = await findPublicOrder(await getDB(), cleanToken);
+  const order = await loadOrder(cleanToken);
 
   if (!order) notFound();
 

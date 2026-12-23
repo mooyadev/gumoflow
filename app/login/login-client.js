@@ -22,17 +22,6 @@ const ERROR_MESSAGES = {
     "O login com Microsoft ainda está sendo configurado neste ambiente. Use e-mail e senha por enquanto.",
 };
 
-const LEGAL_COPY = {
-  privacidade: {
-    title: "Política de privacidade",
-    body: "Seus dados de acesso e registros comerciais no Gumô Flow são utilizados exclusivamente para autenticação e operação da sua conta na plataforma da Gumô Vibe Tech.",
-  },
-  termos: {
-    title: "Termos de uso",
-    body: "O acesso ao Gumô Flow é restrito a usuários autorizados. Em caso de dúvidas ou suporte, entre em contato pelo e-mail suporte@gumovibetech.com.br.",
-  },
-};
-
 export function LoginClient({ errorCode, okCode }) {
   const [showPassword, setShowPassword] = useState(false);
   const [lastMethod, setLastMethod] = useState(null);
@@ -42,7 +31,6 @@ export function LoginClient({ errorCode, okCode }) {
   const [passErr, setPassErr] = useState("");
   const [apiError, setApiError] = useState("");
   const [submitting, setSubmitting] = useState(null);
-  const [legalKey, setLegalKey] = useState(null);
 
   const emailInputRef = useRef(null);
   const passInputRef = useRef(null);
@@ -53,15 +41,6 @@ export function LoginClient({ errorCode, okCode }) {
       if (saved === "google" || saved === "microsoft" || saved === "email") setLastMethod(saved);
     } catch {}
   }, []);
-
-  useEffect(() => {
-    if (!legalKey) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") setLegalKey(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [legalKey]);
 
   function handleOAuthLogin(provider) {
     try {
@@ -132,7 +111,6 @@ export function LoginClient({ errorCode, okCode }) {
 
   const serverError = apiError || (errorCode ? ERROR_MESSAGES[errorCode] || ERROR_MESSAGES["1"] : null);
   const serverOk = okCode === "senha" ? "Senha alterada com sucesso. Entre com a nova senha." : null;
-  const legalData = legalKey ? LEGAL_COPY[legalKey] : null;
 
   return (
     <div className="gf-login-root">
@@ -341,47 +319,21 @@ export function LoginClient({ errorCode, okCode }) {
           <footer className="legal-footer" aria-label="Informações legais">
             <span className="legal-copy-brand">© 2026 Gumô Flow</span>
             <div className="legal-links-group">
-              <button type="button" className="legal-link" onClick={() => setLegalKey("privacidade")}>
+              <Link href="/privacidade" className="legal-link">
                 Política de privacidade
-              </button>
+              </Link>
               <span className="legal-dot" aria-hidden="true">•</span>
-              <button type="button" className="legal-link" onClick={() => setLegalKey("termos")}>
+              <Link href="/termos" className="legal-link">
                 Termos de uso
-              </button>
+              </Link>
+              <span className="legal-dot" aria-hidden="true">•</span>
+              <a href="mailto:suporte@gumovibetech.com.br" className="legal-link">
+                Suporte
+              </a>
             </div>
           </footer>
         </section>
       </main>
-
-      {/* Modal Legal */}
-      <div
-        className={`modal-backdrop${legalData ? " is-open" : ""}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modalTitle"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) setLegalKey(null);
-        }}
-      >
-        <div className="modal-sheet">
-          <div className="modal-header">
-            <h2 id="modalTitle" className="modal-title">
-              {legalData?.title || ""}
-            </h2>
-            <button
-              type="button"
-              className="modal-close"
-              aria-label="Fechar"
-              onClick={() => setLegalKey(null)}
-            >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-          <p className="modal-body">{legalData?.body || ""}</p>
-        </div>
-      </div>
     </div>
   );
 }

@@ -13,7 +13,8 @@ import {
 } from "@/lib/payment-terms";
 import { listReceivables } from "@/lib/receivables";
 import { getCompanyRole } from "@/lib/roles";
-import { markPaid } from "./actions";
+import ConfirmButton from "../usuarios/confirm-button";
+import { markPaid, undoPaid } from "./actions";
 
 export const metadata = { title: "Financeiro — Gumô Flow" };
 
@@ -51,8 +52,11 @@ export default async function FinancePage({ searchParams }) {
         </div>
       </div>
 
-      {params?.ok === "pago" && <p className="ok">Parcela marcada como paga.</p>}
-      {params?.ok === "erro" && <p className="alert">Parcela não encontrada.</p>}
+      {params?.ok === "pago" && (
+        <p className="ok">Parcela marcada como paga. Se foi engano, desfaça na lista Pagas.</p>
+      )}
+      {params?.ok === "desfeito" && <p className="ok">Pagamento desfeito.</p>}
+      {params?.ok === "erro" && <p className="alert">A parcela mudou ou não existe mais. Confira a lista.</p>}
 
       <section className="gf-kpi-grid gf-kpi-grid-4" aria-label="Resumo de recebíveis">
         <div className="gf-kpi-card">
@@ -160,7 +164,16 @@ export default async function FinancePage({ searchParams }) {
                         )}
                       </td>
                       <td className="right">
-                        {bucket !== "pago" && (
+                        {bucket === "pago" ? (
+                          <ConfirmButton
+                            action={undoPaid}
+                            message="Desfazer este pagamento? A parcela volta para as contas em aberto."
+                            fields={{ parcelaId: row.id, orderId: row.pedido_id, filtro: filter }}
+                            label="Desfazer"
+                            pendingLabel="Desfazendo…"
+                            className="btn btn-sm"
+                          />
+                        ) : (
                           <form action={markPaid}>
                             <input type="hidden" name="parcelaId" value={row.id} />
                             <input type="hidden" name="orderId" value={row.pedido_id} />

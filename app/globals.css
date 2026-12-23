@@ -2303,3 +2303,7 @@ textarea {
   background: var(--ok-soft);
   color: var(--ok);
 }
+
+.gf-team-email {
+  overflow-wrap: anywhere;
+}

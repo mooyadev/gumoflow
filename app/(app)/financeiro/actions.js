@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { getDB } from "@/lib/db";
 import { normalizeReceivableFilter } from "@/lib/payment-terms";
-import { markInstallmentPaid } from "@/lib/receivables";
+import { markInstallmentPaid, undoInstallmentPayment } from "@/lib/receivables";
 import { canManageCompany } from "@/lib/roles";
 
 // "Marcar como pago" em 1 clique (Financeiro e tela do pedido). Só o dono mexe no caixa.
@@ -15,18 +15,36 @@ export async function markPaid(formData) {
   const company = await requireCompany(user.id);
   if (!(await canManageCompany(user.id, company.id))) redirect("/pedidos");
 
-  const parcelaId = Number(formData.get("parcelaId"));
+  const result = await markInstallmentPaid(await getDB(), {
+    companyId: company.id,
+    parcelaId: Number(formData.get("parcelaId")),
+  });
+  backToOrigin(formData, result.ok ? { order: "parcela-paga", list: "pago" } : { order: "parcela-erro", list: "erro" });
+}
+
+// Desfaz um pagamento marcado por engano. Só o dono.
+export async function undoPaid(formData) {
+  const user = await requireUser();
+  const company = await requireCompany(user.id);
+  if (!(await canManageCompany(user.id, company.id))) redirect("/pedidos");
+
+  const result = await undoInstallmentPayment(await getDB(), {
+    companyId: company.id,
+    parcelaId: Number(formData.get("parcelaId")),
+  });
+  backToOrigin(
+    formData,
+    result.ok ? { order: "parcela-desfeita", list: "desfeito" } : { order: "parcela-erro", list: "erro" },
+  );
+}
+
+// Atualiza as duas telas e volta para a de origem com o aviso certo.
+function backToOrigin(formData, notice) {
   const orderId = Number(formData.get("orderId"));
-  const back = String(formData.get("returnTo") ?? "");
-  const db = await getDB();
-  const result = await markInstallmentPaid(db, { companyId: company.id, parcelaId });
-
+  const hasOrder = Number.isInteger(orderId) && orderId > 0;
   revalidatePath("/financeiro");
-  if (Number.isInteger(orderId) && orderId > 0) revalidatePath(`/pedidos/${orderId}`);
+  if (hasOrder) revalidatePath(`/pedidos/${orderId}`);
 
-  if (back === "pedido" && Number.isInteger(orderId) && orderId > 0) {
-    redirect(`/pedidos/${orderId}?ok=${result.ok ? "parcela-paga" : "parcela-erro"}`);
-  }
-  const filter = normalizeReceivableFilter(formData.get("filtro"));
-  redirect(`/financeiro?filtro=${filter}&ok=${result.ok ? "pago" : "erro"}`);
+  if (formData.get("returnTo") === "pedido" && hasOrder) redirect(`/pedidos/${orderId}?ok=${notice.order}`);
+  redirect(`/financeiro?filtro=${normalizeReceivableFilter(formData.get("filtro"))}&ok=${notice.list}`);
 }
