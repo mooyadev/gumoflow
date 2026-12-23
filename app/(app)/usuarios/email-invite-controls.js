@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
-export function EmailInvitePanel({ companies = [], defaultOpen = false }) {
+// `fixedCompanyId`: tela Equipe, em que o convite vale só para a empresa aberta.
+export function EmailInvitePanel({ companies = [], defaultOpen = false, fixedCompanyId = null }) {
+  const router = useRouter();
   const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [companyId, setCompanyId] = useState("");
+  const [companyId, setCompanyId] = useState(fixedCompanyId ? String(fixedCompanyId) : "");
   const [companyName, setCompanyName] = useState("");
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -38,6 +41,7 @@ export function EmailInvitePanel({ companies = [], defaultOpen = false }) {
         setName("");
         setEmail("");
         setCompanyName("");
+        router.refresh();
       }
     } catch {
       setFeedback({ type: "error", text: "Erro de conexão ao enviar convite por e-mail." });
@@ -80,17 +84,19 @@ export function EmailInvitePanel({ companies = [], defaultOpen = false }) {
               required
             />
           </label>
-          <label className="field span-all">
-            <span>Empresa</span>
-            <select value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-              <option value="">Criar empresa nova</option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.name || "Sem nome"} · {company.email}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!fixedCompanyId && (
+            <label className="field span-all">
+              <span>Empresa</span>
+              <select value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+                <option value="">Criar empresa nova</option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name || "Sem nome"} · {company.email}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {!companyId && (
             <label className="field span-all">
               <span>Nome da empresa nova (opcional)</span>

@@ -221,3 +221,16 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
   - (3) **`/loja` e `/p` não anunciam o manifest** (`CLIENT_PAGE_METADATA`), e `/loja`, `/p` e `/c` não registram nem passam pelo service worker.
   - (4) **`beforeinstallprompt` é escutado no módulo**, não em `useEffect`, porque pode disparar antes da hidratação.
 - **Consequências:** Sem internet não há consulta a dados, só o aviso. Para publicar a TWA falta `public/.well-known/assetlinks.json`, que depende do nome do pacote e da impressão SHA-256 da chave de assinatura do Play Console.
+
+---
+
+## ADR-027 — Pacote de venda: página em `/`, equipe, prévia do link e desfazer pagamento
+
+- **Contexto:** Para vender faltavam uma página pública, a gestão de vendedores pelo lojista, uma prévia decente do link no WhatsApp, documentos legais e a volta de um pagamento marcado por engano.
+- **Decisão:**
+  - (1) **`start_url` continua `/`.** Quem já instalou o app também abre em `/`, então mudar o manifest não bastaria. No modo instalado o CSS esconde a página de venda desde o primeiro quadro e o cliente segue para `/pedidos`.
+  - (2) **`COMMERCIAL_WHATSAPP` é secret, não `vars`.** `wrangler.jsonc` é protegido e, sem `keep_vars`, um deploy apaga variáveis criadas no painel da Cloudflare; secrets ficam. Sem número válido o botão usa o e-mail oficial.
+  - (3) **Remover da equipe apaga só o vínculo** com a empresa. O login pode pertencer a outras lojas e os pedidos guardam o autor. Donos e sócios não saem por essa tela.
+  - (4) **A prévia do orçamento não leva cliente, valor nem itens**, porque aparece na conversa sem abrir o link. As URLs usam a origem oficial, nunca o `Host` da requisição.
+  - (5) **Desfazer pagamento** devolve a parcela a pendente ou atrasada pelo vencimento. Em pedido cancelado ela é removida, como as demais em aberto.
+- **Consequências:** Quem foi removido e precisa voltar depende do suporte, porque o convite do lojista não vincula contas existentes (F-P0-3). O WhatsApp guarda a prévia por um tempo, então uma logo nova pode demorar a aparecer. Os textos legais têm trechos a preencher e não valem como versão final.
