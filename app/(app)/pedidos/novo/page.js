@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { all, getDB } from "@/lib/db";
 import { loadProductTiers } from "@/lib/pricing";
-import { getCompanyRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import NewOrderForm from "./new-order-form";
 
 export const metadata = { title: "Novo orçamento — Gumô Flow" };
@@ -11,9 +12,9 @@ export const metadata = { title: "Novo orçamento — Gumô Flow" };
 export default async function NewOrderPage() {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  const role = await getCompanyRole(user, company.id);
-  const isOwner = role === "dono";
-  const costColumn = isOwner ? ", p.cost_cents" : "";
+  const access = await getCompanyAccess(user, company.id);
+  const canPrice = can(access, "catalogo");
+  const costColumn = canPrice ? ", p.cost_cents" : "";
 
   const clients = await all(
     "SELECT id, name FROM clients WHERE company_id = ? AND active = 1 ORDER BY name",
@@ -45,8 +46,9 @@ export default async function NewOrderPage() {
       <NewOrderForm
         clients={clients}
         products={products}
-        showMargin={isOwner}
-        canEditPrice={isOwner}
+        showMargin={canPrice}
+        canEditPrice={canPrice}
+        canSetCommission={can(access, "financeiro")}
         defaultSeller={user.name || ""}
       />
     </>

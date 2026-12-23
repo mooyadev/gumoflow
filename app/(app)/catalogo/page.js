@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
-import { getCompanyRole } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import { brl } from "@/lib/format";
 import { all, getDB } from "@/lib/db";
 import { loadProductTiers } from "@/lib/pricing";
@@ -24,7 +25,7 @@ const ERRORS = {
   codigo: "Este código já existe em outro produto desta empresa.",
   ajuste: "Digite uma quantidade de ajuste diferente de zero.",
   negativo: "O ajuste deixaria o estoque negativo.",
-  dono: "Só o dono da empresa pode mudar o catálogo.",
+  dono: "Seu usuário não pode mudar o catálogo. Peça ao dono para liberar em Equipe.",
   foto: "A foto precisa ser JPG ou PNG de até 950 KB. Nada foi salvo; tente de novo.",
   "faixa-qtd": "Cada faixa de atacado precisa de uma quantidade a partir de 2.",
   "faixa-preco": "Informe o preço unitário de cada faixa de atacado.",
@@ -41,8 +42,8 @@ function formatBRLParts(cents) {
 export default async function CatalogPage({ searchParams }) {
   const user = await requireUser();
   const [company, params] = await Promise.all([requireCompany(user.id), searchParams]);
-  const role = await getCompanyRole(user, company.id);
-  const canEdit = role === "dono";
+  const access = await getCompanyAccess(user, company.id);
+  const canEdit = can(access, "catalogo");
   const query = String(params?.q ?? "").trim();
   const stockFilter = params?.filtro === "baixo" ? "baixo" : "todos";
   const ok = MESSAGES[params?.ok];

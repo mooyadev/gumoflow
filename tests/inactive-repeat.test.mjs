@@ -442,8 +442,8 @@ test("radar, contato e repetição nunca cruzam company_id", async () => {
 // ---------------------------------------------------------------------------
 // 6. Migração v14 → v15
 // ---------------------------------------------------------------------------
-test("SCHEMA_VERSION é 15", () => {
-  assert.equal(SCHEMA_VERSION, 15);
+test("SCHEMA_VERSION inclui a v15", () => {
+  assert.ok(SCHEMA_VERSION >= 15);
 });
 
 test("migração v14 → v15 preserva os dados e é idempotente", async () => {
@@ -465,7 +465,7 @@ test("migração v14 → v15 preserva os dados e é idempotente", async () => {
   run(db, "UPDATE app_meta SET value = '14' WHERE key = 'schema_version'");
   await ensureSchema(db, {});
 
-  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, "15");
+  assert.equal(one(db, "SELECT value FROM app_meta WHERE key = 'schema_version'").value, String(SCHEMA_VERSION));
   assert.deepEqual({ ...one(db, "SELECT * FROM clients WHERE id = ?", clientId) }, { ...client, last_contacted_at: null });
   assert.deepEqual(
     { ...one(db, "SELECT * FROM orders WHERE id = ?", orderId) },

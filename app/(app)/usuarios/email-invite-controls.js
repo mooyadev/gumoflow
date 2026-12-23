@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AccessPicker, SELLER_PROFILE } from "../equipe/access-picker";
 
 // `fixedCompanyId`: tela Equipe, em que o convite vale só para a empresa aberta.
-export function EmailInvitePanel({ companies = [], defaultOpen = false, fixedCompanyId = null }) {
+// `limitTo`: acesso de quem convida, quando não é dono (o servidor confere de novo).
+export function EmailInvitePanel({ companies = [], defaultOpen = false, fixedCompanyId = null, limitTo = null }) {
   const router = useRouter();
   const [open, setOpen] = useState(defaultOpen);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [companyId, setCompanyId] = useState(fixedCompanyId ? String(fixedCompanyId) : "");
   const [companyName, setCompanyName] = useState("");
+  const [profile, setProfile] = useState(SELLER_PROFILE);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
@@ -27,6 +30,7 @@ export function EmailInvitePanel({ companies = [], defaultOpen = false, fixedCom
           email: email.trim().toLowerCase(),
           companyId: companyId ? Number(companyId) : null,
           companyName: companyName.trim(),
+          ...(companyId ? profile : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -41,6 +45,7 @@ export function EmailInvitePanel({ companies = [], defaultOpen = false, fixedCom
         setName("");
         setEmail("");
         setCompanyName("");
+        setProfile(SELLER_PROFILE);
         router.refresh();
       }
     } catch {
@@ -107,6 +112,11 @@ export function EmailInvitePanel({ companies = [], defaultOpen = false, fixedCom
                 maxLength={80}
               />
             </label>
+          )}
+          {companyId && (
+            <div className="span-all">
+              <AccessPicker value={profile} onChange={setProfile} limitTo={limitTo} disabled={loading} />
+            </div>
           )}
           <div className="span-all">
             <button type="submit" className={defaultOpen ? "btn btn-primary" : "btn btn-primary btn-sm"} disabled={loading}>

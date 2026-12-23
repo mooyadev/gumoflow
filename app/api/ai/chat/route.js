@@ -7,7 +7,7 @@ import {
   resolveGumoIAConfig,
   runFlowGumoIAChat,
 } from "@/lib/gumo-ia";
-import { getCompanyRole } from "@/lib/roles";
+import { getCompanyAccess } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -64,13 +64,13 @@ export async function POST(request) {
 
   let db = null;
   let company = null;
-  let userRole = "vendedor";
+  let access = null; // sem acesso confirmado, a IA não recebe faturamento
 
   try {
     db = await getDB();
     company = await getActiveCompany(user.id);
     if (company?.id) {
-      userRole = await getCompanyRole(user, company.id);
+      access = await getCompanyAccess(user, company.id);
     }
   } catch {
     // Segue com fallback seguro para que a resposta de configuração/erro seja clara.
@@ -84,7 +84,8 @@ export async function POST(request) {
     companyName: company?.name || "",
     userEmail: user.email,
     userName: user.name || "",
-    userRole,
+    userRole: access?.role,
+    permissions: access?.permissions,
     pathname,
   });
 

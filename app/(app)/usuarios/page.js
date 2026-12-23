@@ -39,7 +39,7 @@ export default async function UsersPage({ searchParams }) {
             (SELECT COUNT(*) FROM companies c
               WHERE c.user_id = u.id
                  OR EXISTS (SELECT 1 FROM company_users m
-                             WHERE m.company_id = c.id AND m.user_id = u.id)) AS companies,
+                             WHERE m.company_id = c.id AND m.user_id = u.id AND m.active = 1)) AS companies,
             (SELECT COUNT(*) FROM companies c WHERE c.user_id = u.id) AS owned
        FROM users u
       ORDER BY u.id`,

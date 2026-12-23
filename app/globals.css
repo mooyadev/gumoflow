@@ -2307,3 +2307,163 @@ textarea {
 .gf-team-email {
   overflow-wrap: anywhere;
 }
+
+/* Equipe: pessoas, perfis e módulos (v16 do banco, ADR-028) */
+.gf-member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 14px;
+  align-items: start;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+h2 + .gf-member {
+  border-top: 0;
+}
+
+.gf-member-id {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gf-member.is-off .gf-member-id {
+  opacity: 0.7;
+}
+
+.gf-member-badges {
+  justify-content: flex-end;
+}
+
+.gf-member-controls {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+}
+
+.gf-member-controls .alert,
+.gf-member-controls .ok {
+  margin: 0;
+}
+
+.gf-member-editor {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.gf-access {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+
+.gf-access fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.gf-access legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.gf-access-profiles {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+
+.gf-access label {
+  display: flex;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.gf-access label > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gf-access small {
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.gf-access-profile input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+}
+
+.gf-access label:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.gf-access label:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.gf-access-module {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gf-app-v2 .gf-access-module input[type="checkbox"] {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--text-soft);
+  border-radius: 999px;
+  background: var(--text-soft);
+  cursor: inherit;
+  transition: background 0.15s ease;
+}
+
+.gf-access-module input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+  transition: transform 0.15s ease;
+}
+
+.gf-app-v2 .gf-access-module input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.gf-access-module input:checked::after {
+  transform: translateX(18px);
+}
+
+.gf-access input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

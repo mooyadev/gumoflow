@@ -11,7 +11,7 @@ import {
   parseMoneyToCents,
   saveClientPriceRule,
 } from "@/lib/pricing";
-import { canManageCompany } from "@/lib/roles";
+import { canManageCompany, canUseModule } from "@/lib/roles";
 
 const text = (value) => String(value ?? "").trim();
 
@@ -40,8 +40,8 @@ export async function createClient(formData) {
   const name = text(formData.get("name"));
   if (!name) redirect("/clientes?erro=dados");
 
-  // Desconto padrão é política de preço: só o dono define.
-  const canManage = await canManageCompany(user.id, company.id);
+  // Desconto padrão é política de preço: exige o módulo de catálogo e preços.
+  const canManage = await canUseModule(user.id, company.id, "catalogo");
   const discount = canManage ? parseDiscount(formData.get("default_discount_pct")) : 0;
   if (discount === null) redirect("/clientes?erro=desconto");
 
@@ -121,8 +121,8 @@ export async function updateClient(formData) {
     ],
   );
 
-  // Desconto padrão só muda pelas mãos do dono (o campo nem aparece para vendedor).
-  if (formData.has("default_discount_pct") && (await canManageCompany(user.id, company.id))) {
+  // Desconto padrão exige o módulo de catálogo e preços (o campo nem aparece para vendedor).
+  if (formData.has("default_discount_pct") && (await canUseModule(user.id, company.id, "catalogo"))) {
     const discount = parseDiscount(formData.get("default_discount_pct"));
     if (discount === null) redirect(`${back}?erro=desconto`);
     await run("UPDATE clients SET default_discount_pct = ? WHERE id = ? AND company_id = ?", [
@@ -139,14 +139,14 @@ export async function updateClient(formData) {
 }
 
 // ---------------------------------------------------------------------------
-// Preços especiais (cliente_produto_precos) — só o dono mexe em preço.
+// Preços especiais (cliente_produto_precos) — exige o módulo de catálogo e preços.
 // ---------------------------------------------------------------------------
 export async function saveClientPrice(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
   const clientId = parseInteger(formData.get("clientId"));
   const back = `/clientes/${clientId}`;
-  if (!(await canManageCompany(user.id, company.id))) redirect(`${back}?erro=dono-preco`);
+  if (!(await canUseModule(user.id, company.id, "catalogo"))) redirect(`${back}?erro=dono-preco`);
 
   const mode = text(formData.get("mode"));
   const db = await getDB();
@@ -169,7 +169,7 @@ export async function removeClientPrice(formData) {
   const company = await requireCompany(user.id);
   const clientId = parseInteger(formData.get("clientId"));
   const back = `/clientes/${clientId}`;
-  if (!(await canManageCompany(user.id, company.id))) redirect(`${back}?erro=dono-preco`);
+  if (!(await canUseModule(user.id, company.id, "catalogo"))) redirect(`${back}?erro=dono-preco`);
 
   const db = await getDB();
   await deleteClientPriceRule(db, company.id, {

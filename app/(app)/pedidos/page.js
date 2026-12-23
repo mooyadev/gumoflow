@@ -7,8 +7,10 @@ import { getOnboardingCounts } from "@/lib/onboarding-data";
 import { get, getDB } from "@/lib/db";
 import { formatDate, formatRelativeTime, orderNumber } from "@/lib/format";
 import { countInactiveClients } from "@/lib/inactive-clients";
-import { loadOrdersPage, parseOrderListParams } from "@/lib/orders-list";
+import { loadOrdersPage, parseOrderListParams, withoutRevenue } from "@/lib/orders-list";
+import { canSeeRevenue } from "@/lib/permissions";
 import { quoteRadarState } from "@/lib/quote-radar";
+import { getCompanyAccess } from "@/lib/roles";
 import { nextStatus, STATUS } from "@/lib/status";
 import { buildOrderWhatsAppUrl, normalizeBrazilPhone } from "@/lib/whatsapp";
 import { OrdersClient } from "./orders-client";
@@ -40,7 +42,8 @@ export default async function OrdersPage({ searchParams }) {
   const origin = host ? `${proto}://${host}` : "";
 
   const db = await getDB();
-  const [pageData, counts, inactive, feedbackRow] = await Promise.all([
+  const [access, pageData, counts, inactive, feedbackRow] = await Promise.all([
+    getCompanyAccess(user, company.id),
     loadOrdersPage(db, { companyId: company.id, ...listParams }),
     getOnboardingCounts(company.id),
     countInactiveClients(db, { companyId: company.id }),
@@ -172,7 +175,7 @@ export default async function OrdersPage({ searchParams }) {
         total={pageData.total}
         pageSize={pageData.pageSize}
         counts={pageData.counts}
-        kpis={pageData.kpis}
+        kpis={canSeeRevenue(access) ? pageData.kpis : withoutRevenue(pageData.kpis)}
       />
     </>
   );

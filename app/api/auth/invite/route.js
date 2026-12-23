@@ -4,7 +4,8 @@ import { handleAuthInvite } from "@/lib/auth-email";
 import { getRequestOrigin } from "@/lib/auth-session-core";
 import { getActiveCompany } from "@/lib/company";
 import { getDB } from "@/lib/db";
-import { canManageCompany } from "@/lib/roles";
+import { can } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -32,16 +33,14 @@ export async function POST(request) {
     const origin = getRequestOrigin(request);
 
     let companyId = Number(body?.companyId) > 0 ? Number(body.companyId) : null;
-    let canManageTargetCompany = false;
+    let actorAccess = null;
 
     if (!actor.isOwner) {
       if (!companyId) {
         const active = await getActiveCompany(actor.id);
         companyId = active?.id ?? null;
       }
-      if (companyId) {
-        canManageTargetCompany = await canManageCompany(actor.id, companyId);
-      }
+      actorAccess = await getCompanyAccess(actor, companyId);
     }
 
     const result = await handleAuthInvite({
@@ -51,7 +50,10 @@ export async function POST(request) {
       name: body?.name,
       companyId,
       companyName: body?.companyName,
-      canManageTargetCompany,
+      canManageTargetCompany: can(actorAccess, "equipe"),
+      actorAccess,
+      role: body?.role,
+      permissions: body?.permissions,
       origin,
     });
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { get } from "@/lib/db";
-import { canManageCompany } from "@/lib/roles";
+import { canUseModule } from "@/lib/roles";
 import { saveConfigCatalogoOnline } from "./actions";
 import { CatalogoOnlineForm } from "./catalogo-online-form";
 
@@ -12,7 +12,7 @@ export const metadata = { title: "Catálogo Online — Gumô Flow" };
 export default async function CatalogoOnlinePage() {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  const isManager = await canManageCompany(user.id, company.id);
+  const isManager = await canUseModule(user.id, company.id, "catalogo");
   if (!isManager) notFound();
 
   const row = await get(

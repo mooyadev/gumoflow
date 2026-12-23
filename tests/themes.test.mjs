@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
+  applyCompanyThemePreview,
   DEFAULT_THEME_ACCENT,
   DEFAULT_THEME_MODE,
   normalizeThemeAccent,
   normalizeThemeMode,
   resolveCompanyTheme,
+  resolveEffectiveThemeMode,
   THEME_ACCENTS,
   THEME_MODES,
   THEME_PRESETS,
@@ -127,4 +130,63 @@ test("THEME_PRESETS exposes all 6 required presets with valid mode and accent id
     assert.ok(!ids.has(preset.id), `Duplicate preset id: ${preset.id}`);
     ids.add(preset.id);
   }
+});
+
+// ---------------------------------------------------------------------------
+// /conta: secao=empresa (monta o ThemeForm) <-> secao=perfil (desmonta)
+// ---------------------------------------------------------------------------
+function visitAccount({ userPref, company, schemeHint }) {
+  const attrs = {
+    "data-theme": resolveEffectiveThemeMode({ userPref, companyMode: company.mode, schemeHint }),
+    "data-accent": company.accent,
+  };
+  const modes = [attrs["data-theme"]];
+  const root = {
+    setAttribute(name, value) {
+      attrs[name] = value;
+      if (name === "data-theme") modes.push(value);
+    },
+  };
+  const preview = (mode, accent) => applyCompanyThemePreview(root, { mode, accent, userPref });
+  return {
+    attrs,
+    modes,
+    openCompany: () => preview(company.mode, company.accent),
+    pick: preview,
+    openProfile: () => preview(company.mode, company.accent),
+  };
+}
+
+test("conta: preferência pessoal vence o padrão da empresa ao navegar entre empresa e perfil", () => {
+  for (const [userPref, companyMode, expected, schemeHint] of [
+    ["light", "dark", "light"],
+    ["dark", "light", "dark"],
+    ["system", "dark", "light", "light"],
+  ]) {
+    const page = visitAccount({ userPref, schemeHint, company: { mode: companyMode, accent: "blue" } });
+    page.openCompany();
+    page.openProfile();
+    page.openCompany();
+    page.pick(companyMode, "red"); // o dono testa outro tema da empresa
+    assert.equal(page.attrs["data-accent"], "red", "a cor de destaque é sempre a da empresa");
+    page.openProfile();
+    assert.deepEqual([...new Set(page.modes)], [expected], `${userPref} sobre empresa ${companyMode}`);
+    assert.equal(page.attrs["data-accent"], "blue");
+  }
+});
+
+test("conta: em Padrão da empresa, a prévia muda o modo e volta ao sair sem salvar", () => {
+  const page = visitAccount({ userPref: "", company: { mode: "dark", accent: "blue" } });
+  page.openCompany();
+  assert.equal(page.attrs["data-theme"], "dark");
+  page.pick("light", "red");
+  assert.equal(page.attrs["data-theme"], "light");
+  page.openProfile();
+  assert.deepEqual(page.attrs, { "data-theme": "dark", "data-accent": "blue" });
+});
+
+test("conta: o formulário de tema da empresa não escreve data-theme por conta própria", () => {
+  const form = readFileSync(new URL("../app/(app)/conta/theme-form.js", import.meta.url), "utf8");
+  assert.doesNotMatch(form, /setAttribute/);
+  assert.match(form, /applyCompanyThemePreview\(root, \{ mode, accent, userPref \}\)/);
 });

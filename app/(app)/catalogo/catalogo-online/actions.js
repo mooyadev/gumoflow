@@ -4,19 +4,19 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { getDB, get } from "@/lib/db";
-import { canManageCompany } from "@/lib/roles";
+import { canUseModule } from "@/lib/roles";
 import { normalizeSlug, generateUniqueSlug } from "@/lib/catalogo-online";
 
 /**
  * Salva as configurações do catálogo online da empresa.
- * Só o dono pode alterar.
+ * Exige o módulo de catálogo, preços e estoque.
  */
 export async function saveConfigCatalogoOnline(formData) {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  const isManager = await canManageCompany(user.id, company.id);
+  const isManager = await canUseModule(user.id, company.id, "catalogo");
   if (!isManager) {
-    return { ok: false, error: "Apenas o dono pode alterar o catálogo online." };
+    return { ok: false, error: "Seu usuário não pode alterar o catálogo online." };
   }
 
   const db = await getDB();
@@ -71,7 +71,7 @@ export async function saveConfigCatalogoOnline(formData) {
 export async function generateSlugAction() {
   const user = await requireUser();
   const company = await requireCompany(user.id);
-  const isManager = await canManageCompany(user.id, company.id);
+  const isManager = await canUseModule(user.id, company.id, "catalogo");
   if (!isManager) {
     return { ok: false, error: "Sem permissão." };
   }

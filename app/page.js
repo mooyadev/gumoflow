@@ -74,7 +74,7 @@ const FEATURES = [
   },
   {
     title: "Equipe com limites",
-    text: "O vendedor faz orçamentos e pedidos. Custos, relatórios e financeiro abrem só para o dono.",
+    text: "O vendedor faz orçamentos e pedidos. Financeiro, relatórios e preços abrem só para quem o dono liberar.",
   },
 ];
 

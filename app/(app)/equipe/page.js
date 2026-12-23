@@ -3,27 +3,33 @@ import { companyLabel } from "@/lib/account-sections";
 import { requireUser } from "@/lib/auth";
 import { requireCompany } from "@/lib/company";
 import { getDB } from "@/lib/db";
-import { getCompanyRole } from "@/lib/roles";
+import { can, canGrant, PERMISSION_MODULES, profileLabel } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import { listTeam } from "@/lib/team";
-import ConfirmButton from "../usuarios/confirm-button";
 import { EmailInvitePanel } from "../usuarios/email-invite-controls";
-import { removeMember } from "./actions";
+import { MemberControls } from "./member-controls";
 
 export const metadata = { title: "Equipe — Gumô Flow" };
 
-const ERRORS = {
-  dono: "O dono da empresa não pode ser removido.",
-  not_found: "Esta pessoa já não faz parte da equipe.",
-};
+function moduleNames(person) {
+  return PERMISSION_MODULES.filter((item) => can(person, item.id)).map((item) => item.label).join(" · ");
+}
 
-export default async function TeamPage({ searchParams }) {
+export default async function TeamPage() {
   const user = await requireUser();
-  const [company, params] = await Promise.all([requireCompany(user.id), searchParams]);
-  const role = await getCompanyRole(user, company.id);
-  if (role !== "dono") redirect("/pedidos");
+  const company = await requireCompany(user.id);
+  const access = await getCompanyAccess(user, company.id);
+  if (!can(access, "equipe")) redirect("/pedidos");
 
   const team = await listTeam(await getDB(), company.id);
-  const error = Object.hasOwn(ERRORS, String(params?.erro)) ? ERRORS[params.erro] : null;
+  const activeCount = team.filter((person) => person.active).length;
+  const isOwner = access.role === "dono";
+  const limitTo = isOwner ? null : access;
+  // Mesmas regras de updateTeamMember, só para não mostrar botão que daria 403.
+  const canEdit = (person) => {
+    if (person.titular) return person.id === user.id;
+    return isOwner || (person.id !== user.id && canGrant(access, person));
+  };
 
   return (
     <>
@@ -31,48 +37,47 @@ export default async function TeamPage({ searchParams }) {
         <div>
           <h1>Equipe</h1>
           <p className="muted">
-            {team.length === 1 ? "1 pessoa" : `${team.length} pessoas`} com acesso a {companyLabel(company.name)}
+            {activeCount === 1 ? "1 pessoa" : `${activeCount} pessoas`} com acesso a {companyLabel(company.name)}
           </p>
         </div>
       </div>
 
-      {error && <p className="alert">{error}</p>}
-      {params?.ok === "removido" && <p className="ok">Acesso removido.</p>}
-
-      <section className="card">
-        <h2>Convidar vendedor</h2>
-        <p className="muted small">
-          A pessoa recebe por e-mail um link válido por 48 horas para criar a própria senha. O vendedor
-          faz orçamentos e pedidos, mas não vê custos nem abre Relatórios e Financeiro.
-        </p>
-        <EmailInvitePanel key={company.id} fixedCompanyId={company.id} defaultOpen />
-      </section>
-
       <section className="card">
         <h2>Pessoas</h2>
         {team.map((person) => (
-          <div key={person.id} className="user-row">
-            <strong>{person.name}</strong>
-            <span className="muted small gf-team-email">{person.email}</span>
-            <span className="row-actions">
-              {person.pending && <span className="badge badge-warn">Convite pendente</span>}
+          <div key={person.id} className={`gf-member${person.active ? "" : " is-off"}`}>
+            <div className="gf-member-id">
+              <strong>{person.name}</strong>
+              <span className="muted small gf-team-email">{person.email}</span>
+              {person.role === "personalizado" && <span className="muted small">{moduleNames(person)}</span>}
+            </div>
+            <div className="row-actions gf-member-badges">
               {person.id === user.id && <span className="badge badge-plain">Você</span>}
+              {!person.active && <span className="badge badge-off">Desativado</span>}
+              {person.active && person.pending && <span className="badge badge-warn">Convite pendente</span>}
               <span className={`badge ${person.role === "dono" ? "badge-quote" : "badge-plain"}`}>
-                {person.role === "dono" ? "Dono" : "Vendedor"}
+                {person.titular ? "Dono titular" : profileLabel(person.role)}
               </span>
-              {person.role !== "dono" && (
-                <ConfirmButton
-                  action={removeMember}
-                  message={`Remover o acesso de ${person.name} a esta empresa? Os pedidos feitos por essa pessoa continuam salvos. Para ela voltar depois, será preciso falar com o suporte.`}
-                  fields={{ companyId: company.id, userId: person.id }}
-                  label="Remover"
-                  pendingLabel="Removendo…"
-                  className="btn btn-sm btn-danger-ghost"
-                />
-              )}
-            </span>
+            </div>
+            {canEdit(person) && (
+              <MemberControls
+                companyId={company.id}
+                person={{ id: person.id, name: person.name, role: person.role, permissions: person.permissions, active: person.active }}
+                isSelf={person.id === user.id}
+                limitTo={limitTo}
+              />
+            )}
           </div>
         ))}
+      </section>
+
+      <section className="card">
+        <h2>Convidar pessoa</h2>
+        <p className="muted small">
+          A pessoa recebe por e-mail um link válido por 48 horas para criar a própria senha. Escolha um
+          perfil e ajuste os módulos, se precisar. Dá para mudar depois.
+        </p>
+        <EmailInvitePanel key={company.id} fixedCompanyId={company.id} limitTo={limitTo} defaultOpen />
       </section>
     </>
   );

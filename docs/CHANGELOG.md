@@ -8,15 +8,22 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 
 ### Adicionado
 - **Página de venda em `/`**, com botão de WhatsApp vindo de `COMMERCIAL_WHATSAPP`. Sem número válido, o botão vira "Falar por e-mail". Quem está logado ou abre o app instalado vai direto ao painel.
-- **Tela "Equipe"** (`/equipe`, só dono): convidar vendedor, ver convites pendentes e remover o acesso à empresa. O login e os pedidos da pessoa continuam.
+- **Tela "Equipe"** (`/equipe`): convidar pessoas, ver convites pendentes e desativar o acesso à empresa. O login e os pedidos da pessoa continuam.
+- **Vários donos e permissões por módulo:** ao convidar ou editar, o dono escolhe Dono / Sócio, Vendedor ou Personalizado e liga Financeiro, Relatórios, Catálogo e Equipe por pessoa. Ver ADR-028.
+- **Reativar membro** desativado direto na Equipe, com o mesmo perfil de antes, sem chamado no suporte.
+- **Trava do último dono:** a empresa nunca fica sem dono ativo.
 - **Prévia do link no WhatsApp** com nome e logo da loja em `/loja` e `/p`. A do orçamento não cita cliente nem valor.
-- **Desfazer pagamento** no Financeiro e na tela do pedido, só para o dono.
+- **Desfazer pagamento** no Financeiro e na tela do pedido, para quem tem o módulo Financeiro.
 - **`/termos` e `/privacidade`** em rascunho, com aviso de revisão jurídica pendente e fora de buscadores. Substituem as janelas de uma frase do login.
 - **Convite "Instalar app"** no topo do painel, só no celular e quando o navegador oferece a instalação. Pode ser dispensado (`localStorage`) e não aparece no app instalado. O caminho continua em Minha conta e no menu do avatar; no iPhone, ali fica a dica "Compartilhar > Adicionar à Tela de Início".
 - **Tela "Sem conexão"** ao abrir o painel sem internet, sem guardar nenhuma resposta do servidor no aparelho.
 - **Ícone maskable 192×192.**
 
 ### Corrigido
+- **Faturamento na Gumô IA:** o contexto enviado à IA incluía o total vendido, ticket médio e rankings para qualquer pessoa. Agora só vai para quem tem Relatórios ou Financeiro; para os demais, os totais nem são consultados.
+- **Totais da empresa em `/pedidos`:** os cartões do topo mostram contagens, e não valores somados, para quem não vê faturamento.
+- **403 de verdade** em `/relatorios/export` e `/conta/backup`, que antes redirecionavam.
+- **Tema trocando em `/conta?secao=empresa`:** o formulário aplicava o modo da empresa por cima de "Minha aparência". A preferência pessoal vale em todas as telas; a prévia de modo só aparece para quem segue o padrão da empresa.
 - **Ícones do app fora do padrão 04A:** os PNGs de `public/brand/` tinham os dois quadrantes superiores com o arco invertido. Foram gerados de novo a partir dos 4 paths oficiais.
 - **iPhone:** `apple-mobile-web-app-capable` não chegava ao HTML, porque o Next só emite `mobile-web-app-capable`.
 - **Vitrine `/loja` e pedido `/p`** ofereciam ao cliente final a instalação do painel do lojista. Não anunciam mais o manifest nem registram o service worker.

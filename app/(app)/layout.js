@@ -6,7 +6,8 @@ import { getActiveCompany, listCompanies } from "@/lib/company";
 import { computeOnboardingSteps } from "@/lib/onboarding";
 import { getOnboardingCounts } from "@/lib/onboarding-data";
 import { get } from "@/lib/db";
-import { getCompanyRole } from "@/lib/roles";
+import { canSeeRevenue, visibleModules } from "@/lib/permissions";
+import { getCompanyAccess } from "@/lib/roles";
 import { todayInSaoPaulo } from "@/lib/order-commercial";
 import {
   normalizeUserThemePref,
@@ -71,15 +72,16 @@ export default async function AppLayout({ children }) {
     ? `/empresa/logo?v=${encodeURIComponent(company.version)}`
     : null;
 
-  let canReport = false;
+  let access = null;
+  let modules = visibleModules(null);
   let pendingQuotes = 0;
   let lowStock = 0;
   let dueReceivables = 0;
   let onboardingSteps = computeOnboardingSteps();
 
   if (company?.id) {
-    const [role, qRow, sRow, counts, dRow] = await Promise.all([
-      getCompanyRole(user, company.id),
+    const [companyAccess, qRow, sRow, counts, dRow] = await Promise.all([
+      getCompanyAccess(user, company.id),
       get(
         "SELECT COUNT(*) AS total FROM orders WHERE company_id = ? AND status = 'orcamento'",
         [company.id],
@@ -99,10 +101,11 @@ export default async function AppLayout({ children }) {
       ),
     ]);
     onboardingSteps = computeOnboardingSteps({ companyName: company.name, ...counts });
-    canReport = role === "dono";
+    access = companyAccess;
+    modules = visibleModules(access);
     pendingQuotes = Number(qRow?.total ?? 0);
     lowStock = Number(sRow?.total ?? 0);
-    dueReceivables = canReport ? Number(dRow?.total ?? 0) : 0;
+    dueReceivables = modules.financeiro ? Number(dRow?.total ?? 0) : 0;
   }
 
   const needsCompanySetup =
@@ -170,9 +173,11 @@ export default async function AppLayout({ children }) {
                     </button>
                   </form>
                 ))}
-                <Link href="/conta?secao=empresa#empresas" className="company-manage">
-                  Gerenciar empresas
-                </Link>
+                {modules.configuracoes && (
+                  <Link href="/conta?secao=empresa#empresas" className="company-manage">
+                    Gerenciar empresas
+                  </Link>
+                )}
               </div>
             </details>
           )}
@@ -188,7 +193,7 @@ export default async function AppLayout({ children }) {
 
         <SidebarNav
           isOwner={Boolean(user.isOwner)}
-          canReport={canReport}
+          modules={modules}
           pendingQuotes={pendingQuotes}
           lowStock={lowStock}
           dueReceivables={dueReceivables}
@@ -207,7 +212,7 @@ export default async function AppLayout({ children }) {
                 <small>Clique para acompanhar →</small>
               </div>
             </Link>
-          ) : needsCompanySetup ? (
+          ) : needsCompanySetup && modules.configuracoes ? (
             <Link href="/conta?secao=empresa" className="gf-side-callout">
               <span className="gf-callout-dot" aria-hidden="true" />
               <div>
@@ -247,7 +252,7 @@ export default async function AppLayout({ children }) {
             </div>
 
             <div className="topbar-user">
-              <GumoIADrawer companyName={company?.name || "Minha empresa"} />
+              <GumoIADrawer companyName={company?.name || "Minha empresa"} showRevenue={canSeeRevenue(access)} />
               <div className="gf-topbar-mobile-user">
                 <UserMenu
                   initials={initials(user.name)}
@@ -266,7 +271,7 @@ export default async function AppLayout({ children }) {
         </main>
       </div>
 
-      <NavLinks className="tabbar" isOwner={user.isOwner} canReport={canReport} />
+      <NavLinks className="tabbar" isOwner={user.isOwner} modules={modules} />
 
       {company?.id && (
         <FlowOnboarding userId={user.id} companyId={company.id} steps={onboardingSteps} />
