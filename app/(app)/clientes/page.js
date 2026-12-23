@@ -234,7 +234,7 @@ export default async function ClientsPage({ searchParams }) {
               name="q"
               className="gf-search-input"
               defaultValue={query}
-              placeholder="Buscar nome, telefone ou CPF/CNPJ"
+              placeholder="Nome, telefone, CPF"
               aria-label="Buscar cliente"
             />
           </div>

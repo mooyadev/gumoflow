@@ -16,6 +16,11 @@ Todas as mudanças relevantes do **Gumô Flow** (`mooyadev/gumoflow`) são regis
 - **iPhone:** `apple-mobile-web-app-capable` não chegava ao HTML, porque o Next só emite `mobile-web-app-capable`.
 - **Vitrine `/loja` e pedido `/p`** ofereciam ao cliente final a instalação do painel do lojista. Não anunciam mais o manifest nem registram o service worker.
 - **Topo e menu lateral** respeitam o recorte da tela (`safe-area-inset`).
+- **Rádios e caixas de seleção gigantes no celular** ("Minha aparência" e "Catálogo online"): a regra global de campos de texto também valia para eles.
+- **Zoom automático do iPhone** ao tocar em busca, preço, desconto e CNPJ: todo campo do painel tem 16px no celular.
+- **Alvos de toque** de filtros, chips, seções expansíveis, links de ação e "Buscar CNPJ" com pelo menos 40px.
+- **Caixas de texto longo** respeitam o número de linhas previsto; em Importar planilha aparecia só uma.
+- **Título "Catálogo" cortado** no celular: os três botões vão para a linha de baixo. Cartões de Conta e Importar deixam de ficar colados.
 
 ### Alterado
 - **Interface sem emojis:** `✨`, `✓` e `✕` viram ícones SVG em traço fino (`components/icons.js`). Regra permanente no `AGENTS.md`.

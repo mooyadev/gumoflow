@@ -876,6 +876,25 @@ input::placeholder {
   color: #9ca3af;
 }
 
+/* Rádio e caixa de seleção não são campos de texto: tamanho próprio. `:where` mantém
+   a especificidade baixa, para as variações (.gf-switch-input etc.) continuarem valendo. */
+input:where([type="radio"], [type="checkbox"]) {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+/* A altura vem do atributo `rows`. */
+textarea {
+  height: auto;
+  min-height: 44px;
+  padding: 10px 12px;
+  line-height: 1.4;
+}
+
 .stack {
   display: grid;
   gap: 12px;
@@ -1647,10 +1666,13 @@ input::placeholder {
   }
 
   /* Alvos de toque maiores no celular */
-  input,
-  select,
-  textarea {
+  input:where(:not([type="radio"], [type="checkbox"])),
+  select {
     height: 44px;
+    font-size: 16px;
+  }
+
+  textarea {
     font-size: 16px;
   }
 

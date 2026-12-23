@@ -143,7 +143,7 @@ export function CatalogoOnlineForm({
           />
           <span>Exibir preços</span>
         </label>
-        <label className="gf-toggle-label" style={{ marginTop: "0.5rem" }}>
+        <label className="gf-toggle-label">
           <input
             type="radio"
             name="catalogo_exibir_preco"
