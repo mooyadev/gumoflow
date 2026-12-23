@@ -209,3 +209,15 @@ Este registro documenta as principais decisões técnicas adotadas no **Gumô Fl
   - (3) **`provider_quota` não é `quota`:** `quota` é a cota mensal da empresa no Gumô Flow; `provider_quota` é a da conta na Gemini.
   - (4) **Etapas independentes** (`lib/product-ai-steps.js`): complementa o ADR-019. A leitura usa a foto original e outro modelo, então não depende do fundo.
 - **Consequências:** Se o Google mudar o texto ou os `quotaId`, um 429 pode ser classificado errado, mas o log mantém o motivo original. Se o fundo falhar, a leitura ainda usa 1 crédito quando dá certo. `GEMINI_IMAGE_MODEL` e `GEMINI_VISION_MODEL` continuam trocando os modelos sem novo código.
+
+---
+
+## ADR-026 — PWA do lojista: identidade fixa, zero cache e vitrine fora do app
+
+- **Contexto:** O painel precisa instalar bem no Android e no iPhone e servir de base para uma TWA na Play Store. A vitrine e o pedido público dividem o mesmo domínio, mas são do cliente final.
+- **Decisão:**
+  - (1) **`id: "/pedidos"` com `start_url: "/"`.** Sem `id`, a identidade do app é a `start_url`, e trocá-la duplicaria o app de quem já instalou. O `id` não deve mudar.
+  - (2) **Service worker sem Cache Storage.** Só trata navegação do painel e, sem rede, responde a tela "Sem conexão" embutida no próprio `sw.js`. Um `/offline.html` em cache falharia: a Cloudflare o redireciona para `/offline`, e o navegador recusa resposta redirecionada em navegação. O status é 200 porque a TWA encerra o app em erro offline.
+  - (3) **`/loja` e `/p` não anunciam o manifest** (`CLIENT_PAGE_METADATA`), e `/loja`, `/p` e `/c` não registram nem passam pelo service worker.
+  - (4) **`beforeinstallprompt` é escutado no módulo**, não em `useEffect`, porque pode disparar antes da hidratação.
+- **Consequências:** Sem internet não há consulta a dados, só o aviso. Para publicar a TWA falta `public/.well-known/assetlinks.json`, que depende do nome do pacote e da impressão SHA-256 da chave de assinatura do Play Console.

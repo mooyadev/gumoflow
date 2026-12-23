@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { CLIENT_PAGE_METADATA } from "@/lib/pwa-install";
 import { all, getDB } from "@/lib/db";
 import { formatIsoDateBr, isQuoteExpired, quoteValidUntil } from "@/lib/order-commercial";
 import { brl, formatDateTime, orderNumber } from "@/lib/format";
@@ -13,6 +14,7 @@ import "./public.css";
 
 // Link público com token: nunca indexar e nunca vazar a URL (com o token) no Referer.
 export const metadata = {
+  ...CLIENT_PAGE_METADATA,
   title: "Pedido — Gumô Flow",
   robots: { index: false, follow: false },
   referrer: "no-referrer",

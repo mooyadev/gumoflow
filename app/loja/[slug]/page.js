@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import { getDB } from "@/lib/db";
 import { loadCompanyBySlug, loadPublicProducts } from "@/lib/catalogo-online";
+import { CLIENT_PAGE_METADATA } from "@/lib/pwa-install";
 import { VitrinePage } from "./vitrine-page";
 import "./loja.css";
 
 export const metadata = {
+  ...CLIENT_PAGE_METADATA,
   robots: { index: false, follow: false },
 };
 

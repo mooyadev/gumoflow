@@ -24,17 +24,20 @@ export const metadata = {
   appleWebApp: {
     capable: true,
     title: "Gumô Flow",
+    // "default": o texto da barra acompanha o tema e o conteúdo não passa por baixo dela.
     statusBarStyle: "default",
   },
+  // O Next só emite `mobile-web-app-capable`; versões antigas do iOS exigem a tag da Apple.
+  other: { "apple-mobile-web-app-capable": "yes" },
   icons: {
     icon: [{ url: "/favicon.svg?v=flow3", type: "image/svg+xml" }],
     shortcut: [{ url: "/favicon.svg?v=flow3", type: "image/svg+xml" }],
-    apple: "/brand/apple-touch-180.png",
+    apple: "/brand/apple-touch-180.png?v=flow4",
   },
 };
 
 export const viewport = {
-  themeColor: "#2563eb",
+  themeColor: "#2563EB",
   viewportFit: "cover",
 };
 
