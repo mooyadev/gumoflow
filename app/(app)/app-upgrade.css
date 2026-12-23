@@ -5447,3 +5447,90 @@ body:has(.gf-app-v2[data-theme="dark"]) {
     border-bottom: env(safe-area-inset-bottom) solid transparent;
   }
 }
+
+/* ---------- Conforto no celular ---------- */
+.gf-app-v2 .shell > .card + .card {
+  margin-top: 16px;
+}
+
+.gf-app-v2 .gf-user-theme {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.gf-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  /* Abaixo de 16px o iPhone dá zoom sozinho ao focar o campo. */
+  .gf-app-v2 :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+    font-size: 16px;
+  }
+
+  .gf-app-v2 :is(input, textarea)::placeholder {
+    font-size: 0.9rem;
+  }
+
+  .gf-app-v2 input[type="file"] {
+    height: auto;
+    padding: 8px 12px;
+  }
+
+  /* Alvos de toque */
+  .gf-app-v2 .gf-user-theme label {
+    min-height: 48px;
+    line-height: 1.25;
+  }
+
+  .gf-app-v2 :is(.gf-pill, .gf-term-chip, .gf-wa-btn) {
+    height: auto;
+    min-height: 40px;
+  }
+
+  .gf-app-v2 .shell .gf-link-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+
+  .gf-app-v2 .shell summary {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .gf-app-v2 .cnpj-lookup-btn {
+    height: 44px;
+  }
+
+  .gf-app-v2 .shell .checkbox {
+    min-height: 40px;
+  }
+}
+
+/* Três ações no cabeçalho não cabem ao lado do título: vão para a linha de baixo. */
+@media (max-width: 560px) {
+  .gf-app-v2 .page-head.gf-page-head-compact:has(.gf-head-actions > :nth-child(3)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "sub"
+      "action";
+  }
+
+  .gf-app-v2 .page-head.gf-page-head-compact .gf-head-actions:has(> :nth-child(3)) {
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .gf-app-v2 .page-head.gf-page-head-compact .gf-head-actions:has(> :nth-child(3)) > .btn {
+    flex: 1 1 0;
+  }
+}

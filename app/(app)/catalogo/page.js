@@ -220,7 +220,7 @@ export default async function CatalogPage({ searchParams }) {
               name="q"
               className="gf-search-input"
               defaultValue={query}
-              placeholder="Buscar nome, código ou categoria"
+              placeholder="Nome, código, categoria"
               aria-label="Buscar produto"
             />
           </div>
